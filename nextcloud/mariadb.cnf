@@ -1,0 +1,10 @@
+# /etc/my.cnf.d/10-local.cnf
+[mysqld]
+bind-address = 127.0.0.1
+
+# /etc/my.cnf.d/20-nextcloud.cnf
+[mysqld]
+transaction_isolation = READ-COMMITTED
+binlog_format = ROW
+character-set-server = utf8mb4
+innodb_buffer_pool_size = 1G

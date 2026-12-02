@@ -1,0 +1,8 @@
+# Template called by OnFailure=notify-failure@%n.service
+# %n = full unit name -> instance "borg-backup.service" -> notify-failure@borg-backup.service.service
+[Unit]
+Description=Alert: %i failed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vps-alert %i

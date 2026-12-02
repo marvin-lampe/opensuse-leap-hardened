@@ -1,0 +1,94 @@
+# A hardened open-source server on openSUSE Leap 16
+
+> **Primary repository: [codeberg.org/marvin-lampe/opensuse-leap-hardened](https://codeberg.org/marvin-lampe/opensuse-leap-hardened).**
+> The GitHub copy is a read-only mirror. Issues and contributions are welcome on Codeberg.
+> Hosting the original on a non-profit, EU-based forge is part of the same idea as the
+> server itself: avoiding single-vendor lock-in.
+
+A production VPS I designed, built, and run for a small creative business: website,
+shared file storage with calendar and contacts, encrypted off-site backups, and
+self-built monitoring. Everything runs on open-source software and EU-based
+providers. The project also serves as my hands-on preparation for the SUSE
+Certified Administrator (SCA) exam.
+
+This repository contains sanitized configuration excerpts, scripts, and notes.
+Hostnames, addresses, and secrets are replaced with placeholders
+(`example.org`, `cloud.example.org`, `home.example.net`, `<SSH_PORT>`, ...).
+
+## Architecture
+
+    Internet ──► provider firewall ──► firewalld ──► nginx (TLS)
+                                                      ├─ static website
+                                                      └─ Nextcloud (PHP-FPM, MariaDB, Valkey)
+    vps ◄──── WireGuard ────► home server
+       └─ nightly borg backup (append-only) ──►┘
+       ┌◄── off-site copy of the home server's config (append-only) ──┘
+       └─ mutual health checks every 5 min ◄──►┘
+
+## Design decisions
+
+**SELinux stays enforcing.** Leap 16 ships with SELinux enforcing by default.
+Instead of switching it off when something breaks, I fix file contexts
+(`semanage fcontext`, `restorecon`), set booleans, and read AVC denials. The web
+process can write only to data, config, and app directories; the code itself
+stays read-only. See [`selinux/`](selinux/).
+
+**Backups a compromised server can't delete.** Nightly borg backups go to my home
+server in append-only mode, through an SSH key restricted in `authorized_keys`
+by a forced command and source IP. A consistent MariaDB dump runs before each
+backup. The home server sends its own configuration back the same way, so each
+machine holds an off-site copy of the other.
+
+**Defense in depth.** Two firewall layers (provider network firewall plus firewalld
+zones), key-only SSH without root login, Cockpit bound to localhost and reachable
+only through an SSH tunnel, a catch-all nginx server that drops scanners and
+rejects the TLS handshake for unknown names.
+
+**Updates without surprises.** `os-update` and `rebootmgr` install updates and
+reboot inside a maintenance window. Btrfs snapshots via Snapper allow rollback.
+Nextcloud patch releases are applied automatically after a fresh backup; apps
+that an update disables are re-enabled or reported; major upgrades are flagged
+for manual handling.
+
+**Alert on change, not on noise.** systemd `OnFailure=` hooks on critical services
+send push notifications via ntfy. The VPS and the home server check each other
+(websites, Nextcloud status, certificate expiry, backup freshness, tunnel) and
+alert only when a state changes. A morning report is sent only if something
+happened overnight (automatic updates, an unplanned reboot, a failed backup).
+
+**Privacy by default.** Access logs store shortened IP addresses and are deleted
+after 7 days, the website sets no cookies and loads nothing from third parties,
+and known AI crawlers are blocked.
+
+**Config the SUSE way.** Vendor defaults stay in `/usr/etc`, my changes live as
+drop-ins in `/etc`, so updates never overwrite them.
+
+**Licensing and providers chosen on purpose.** The stack is built from GPL, AGPL,
+BSD, and Apache-licensed software. Valkey (BSD) replaces Redis, which left open
+source in 2024 and only partly returned under AGPL in 2025. DNS, mail, and
+hosting come from EU-based providers.
+
+## Results (December 2026)
+
+- SSL Labs: A+ · securityheaders.com: A+ (IPv4 and IPv6)
+- SPF, DKIM, and DMARC set up and verified (aggregate reports: pass)
+- File restore from backup tested; full disaster-recovery test planned
+
+## Repository layout
+
+    nginx/        hardened server blocks, TLS and security headers, log anonymization
+    systemd/      service and timer units, OnFailure hooks
+    monitoring/   health-check, alerting and morning-report scripts
+    backup/       borg script with pre-backup dump, restricted-key setup
+    nextcloud/    PHP-FPM pool, PHP and MariaDB settings, update script
+    selinux/      notes on contexts, booleans, and pitfalls
+    notes/        SCA study notes written while building this
+
+## Status
+
+Running in production since late November 2026. DNSSEC activation at the
+registrar and outbound mail from the server are pending.
+
+## License
+
+[MIT](LICENSE). Use anything here freely; no warranty.

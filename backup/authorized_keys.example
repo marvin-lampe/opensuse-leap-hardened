@@ -1,0 +1,6 @@
+# On the home server: /var/lib/borg-vps/.ssh/authorized_keys (600, owned by the borg-vps user)
+# command=  -> whatever vps asks for, only "borg serve" runs
+# restrict  -> no shell, no pty, no forwarding
+# from=     -> only through the tunnel
+# --append-only -> no deletion or overwrite; prune only hides archives until "borg compact" runs on the home server
+command="/usr/bin/borg serve --append-only --restrict-to-path /srv/backup/borg-vps",restrict,from="10.10.10.1" ssh-ed25519 AAAA...placeholder... borg@vps

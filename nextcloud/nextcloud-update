@@ -1,0 +1,62 @@
+#!/bin/bash
+# nextcloud-update (weekly): auto-install core PATCH releases (same major.minor),
+# update apps, make sure no app got disabled. Silent if nothing happened.
+set -u
+NC=/srv/www/vhosts/cloud.example.org/nextcloud
+OCC=(runuser -u nextcloud -- php "$NC/occ")
+msg=""; prio=default
+
+ver()  { "${OCC[@]}" status --output=json 2>/dev/null | grep -oP '"versionstring":"\K[^"]+'; }
+apps() { "${OCC[@]}" app:list --output=json 2>/dev/null | jq -r '.enabled | keys[]' | sort; }
+
+before=$(apps)
+
+# 1. core: patch releases only (35.0.3 -> 35.0.4); ${v%.*} cuts the last component
+cur=$(ver)
+new=$("${OCC[@]}" update:check 2>&1 | grep -oP 'Nextcloud \K[0-9.]+(?= is available)')
+if [ -n "$new" ]; then
+    if [ "${new%.*}" = "${cur%.*}" ]; then
+        if systemctl start borg-backup.service; then          # fresh backup first
+            out=$(runuser -u nextcloud -- php "$NC/updater/updater.phar" --no-interaction 2>&1)
+            "${OCC[@]}" upgrade >/dev/null 2>&1
+            "${OCC[@]}" maintenance:mode --off >/dev/null 2>&1
+            "${OCC[@]}" db:add-missing-indices >/dev/null 2>&1
+            # the updater unpacks into the data dir (httpd_sys_rw_content_t) and MOVES files into
+            # place; mv keeps the old label -> code would become writable for the web process
+            restorecon -R "$NC"
+            after=$(ver)
+            if [ "$after" = "$new" ]; then
+                msg+="Core updated automatically: $cur -> $new"$'\n\n'
+            else
+                prio=high
+                msg+="Core update $cur -> $new FAILED (now: ${after:-unknown}) - check maintenance mode!"$'\n'"$(echo "$out" | tail -n 15)"$'\n\n'
+            fi
+        else
+            prio=high
+            msg+="Core patch $cur -> $new NOT installed: pre-update backup failed"$'\n\n'
+        fi
+    else
+        msg+="Core upgrade available: $cur -> $new (major/minor change - do it manually after a backup)"$'\n\n'
+    fi
+fi
+
+# 2. apps, after the core so they can pull versions matching the new core
+#    (app:update prints a line even when nothing changed -> filtered)
+upd=$("${OCC[@]}" app:update --all 2>&1 | grep -vi 'up-to-date')
+[ -n "$upd" ] && msg+="App updates:"$'\n'"$upd"$'\n\n'
+
+# 3. Nextcloud disables apps it considers incompatible after a core update -> try to bring them back.
+#    Comparison only within this run, so apps disabled on purpose are never re-enabled.
+missing=$(comm -23 <(echo "$before") <(apps))
+if [ -n "$missing" ]; then
+    back=""; still=""
+    for a in $missing; do
+        "${OCC[@]}" app:enable "$a" >/dev/null 2>&1
+        if apps | grep -qx "$a"; then back+=" $a"; else still+=" $a"; fi
+    done
+    [ -n "$back" ]  && msg+="Re-enabled after update:$back"$'\n'
+    [ -n "$still" ] && { prio=high; msg+="STILL DISABLED (probably not yet compatible):$still"$'\n'; }
+fi
+
+[ -n "$msg" ] && /usr/local/sbin/vps-notify "vps: Nextcloud updates" "$msg" "$prio"
+exit 0

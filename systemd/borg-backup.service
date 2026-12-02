@@ -1,0 +1,10 @@
+[Unit]
+Description=borg backup vps -> home server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/borg-backup
+Nice=10
+IOSchedulingClass=idle

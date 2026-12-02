@@ -1,0 +1,26 @@
+#!/bin/bash
+# vps-alert <unit>: called by notify-failure@<unit>.service when a unit fails.
+# Writes a local record, pushes via ntfy, and mails once outbound mail is enabled.
+set -u
+UNIT="${1:-unknown}"
+HOST=$(hostname)
+NOW=$(date '+%F %T')
+LOG=/var/log/vps-alerts.log
+MAILTO=admin@example.org
+BODY=$(systemctl status --no-pager --full -n 20 "$UNIT" 2>&1)
+
+# 1. local record (always)
+{ echo "=== $NOW $HOST: $UNIT failed"; echo "$BODY"; echo; } >> "$LOG"
+
+# 2. push via ntfy (topic URL is a secret -> root-only file)
+if [ -r /etc/notify/ntfy-url ]; then
+    curl -fsS -m 10 --retry 2 -H "Title: $HOST: $UNIT failed" -H "Priority: high" -H "Tags: warning" \
+         -d "$(echo "$BODY" | head -n 3)" "$(cat /etc/notify/ntfy-url)" >/dev/null \
+         || echo "$NOW ntfy failed for $UNIT" >> "$LOG"
+fi
+
+# 3. mail (switched on with: touch /etc/notify/mail-enabled)
+if [ -e /etc/notify/mail-enabled ]; then
+    printf 'To: %s\nSubject: [%s] %s failed\n\n%s\n' "$MAILTO" "$HOST" "$UNIT" "$BODY" \
+        | /usr/sbin/sendmail "$MAILTO" || echo "$NOW mail failed for $UNIT" >> "$LOG"
+fi

@@ -1,0 +1,7 @@
+[Unit]
+Description=Nextcloud background jobs
+
+[Service]
+User=nextcloud
+ExecStart=/usr/bin/php -f /srv/www/vhosts/cloud.example.org/nextcloud/cron.php
+KillMode=process

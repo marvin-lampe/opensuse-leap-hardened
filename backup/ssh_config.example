@@ -1,0 +1,7 @@
+# /root/.ssh/config on vps
+Host home-borg
+    HostName 10.10.10.2
+    Port <SSH_PORT>
+    User borg-vps
+    IdentityFile /root/.ssh/borg_home
+    IdentitiesOnly yes

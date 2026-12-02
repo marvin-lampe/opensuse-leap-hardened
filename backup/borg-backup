@@ -1,0 +1,23 @@
+#!/bin/bash
+# borg-backup: vps -> home server (through WireGuard), append-only repository.
+set -euo pipefail
+umask 077                                   # dump + temp files root-only
+export BORG_REPO=ssh://home-borg/srv/backup/borg-vps
+export BORG_PASSCOMMAND="cat /root/.config/borg/passphrase"
+
+# consistent MariaDB copy (InnoDB snapshot, no table locks); set -e aborts the backup if the dump fails
+install -d -m 700 /root/db-dump
+mariadb-dump --single-transaction --quick --routines --events --all-databases > /root/db-dump/all.sql.tmp
+mv /root/db-dump/all.sql.tmp /root/db-dump/all.sql
+
+# raw /var/lib/mysql files copied while MariaDB runs are not consistent -> excluded, the dump replaces them
+# /var/lib/borg-incoming holds the home server's own off-site backup -> not sent back to it
+borg create --stats --compression zstd,6 --exclude-caches \
+    --exclude '/home/*/.cache' --exclude '/root/.cache' \
+    --exclude /var/lib/mysql \
+    --exclude /var/lib/borg-incoming \
+    ::'{hostname}-{now:%Y-%m-%d_%H:%M}' \
+    /etc /srv /home /root /usr/local /opt /var/lib
+
+borg prune --list --glob-archives '{hostname}-*' \
+    --keep-daily 1 --keep-weekly 3 --keep-monthly 3

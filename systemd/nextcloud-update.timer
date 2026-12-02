@@ -1,0 +1,9 @@
+[Unit]
+Description=Weekly Nextcloud update check (after backup and reboot window)
+
+[Timer]
+OnCalendar=Mon *-*-* 04:55
+Persistent=true
+
+[Install]
+WantedBy=timers.target

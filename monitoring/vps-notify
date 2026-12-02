@@ -1,0 +1,20 @@
+#!/bin/bash
+# vps-notify <title> <body> [priority]: reusable sender -> log + ntfy push + mail (once enabled)
+set -u
+TITLE="$1"; BODY="$2"; PRIO="${3:-default}"
+LOG=/var/log/vps-alerts.log
+MAILTO=admin@example.org
+NOW=$(date '+%F %T')
+
+printf '=== %s %s\n%s\n\n' "$NOW" "$TITLE" "$BODY" >> "$LOG"
+
+if [ -r /etc/notify/ntfy-url ]; then
+    curl -fsS -m 10 --retry 2 -H "Title: $TITLE" -H "Priority: $PRIO" \
+         -d "$(printf '%s' "$BODY" | head -c 3000)" "$(cat /etc/notify/ntfy-url)" >/dev/null \
+         || echo "$NOW ntfy failed: $TITLE" >> "$LOG"
+fi
+
+if [ -e /etc/notify/mail-enabled ]; then
+    printf 'To: %s\nSubject: %s\n\n%s\n' "$MAILTO" "$TITLE" "$BODY" | /usr/sbin/sendmail "$MAILTO" \
+        || echo "$NOW mail failed: $TITLE" >> "$LOG"
+fi

@@ -1,0 +1,200 @@
+# SCA study notes
+
+Written while building the server on openSUSE Leap 16.1. Leap 16.x is built from the
+same sources as SLES 16.x, so most of this maps directly to the SUSE Certified
+Administrator material. SELinux has its own page in [`../selinux/`](../selinux/).
+
+## Release upgrade & Snapper
+
+**Theory**
+- `zypper up` = updates *within* a release. `zypper dup` = distribution upgrade (changes the release).
+- `opensuse-migration-tool` = preferred way on Leap: swaps the repo definitions, then runs `zypper dup`. On SLES the equivalent is `zypper migration` (needs SCC registration).
+- Btrfs + Snapper: every zypper transaction gets a pre/post snapshot → rollback possible. Root fs is mounted from `subvol=/@/.snapshots/1/snapshot`.
+- Default subvolumes like `/srv`, `/var`, `/home`, `/opt` are **excluded** from root snapshots (a rollback doesn't wipe your data).
+
+**Commands**
+```
+sudo zypper ref && sudo zypper up
+sudo zypper in opensuse-migration-tool
+sudo opensuse-migration-tool --dry-run
+sudo opensuse-migration-tool          # pick Leap 16.1, NOT an enterprise target
+# alternative: sudo zypper --releasever 16.1 dup
+sudo snapper list
+sudo snapper rollback <nr>
+cat /etc/os-release
+```
+
+**Why it matters:** upgrades and rollbacks are the core of SUSE system maintenance.
+
+---
+
+## Config layout: `/usr/etc` vs `/etc`, drop-ins
+
+**Theory**
+- SLES/Leap 16: vendor defaults live in `/usr/etc/…`, admin changes in `/etc/…` (UAPI.6 config spec / "hermetic /usr").
+- Prefer **drop-in files** over editing the main file → package updates never overwrite your changes.
+- sshd: **first** value read wins → your drop-in in `/etc/ssh/sshd_config.d/` is included *before* the vendor one in `/usr/etc/ssh/sshd_config.d/`.
+- systemd: in a drop-in, an empty assignment (`ListenStream=`) **resets** the list before you set the new value.
+
+**Drop-ins used**
+| Purpose | File |
+|---|---|
+| SSH hardening | `/etc/ssh/sshd_config.d/10-hardening.conf` |
+| zypper: no recommends | `/etc/zypp/zypp.conf.d/10-only-requires.conf` |
+| PHP hardening (CLI + FPM) | `/etc/php8/conf.d/99-hardening.ini` |
+| PHP for Nextcloud (CLI + FPM) | `/etc/php8/conf.d/30-nextcloud.ini` |
+| nginx hardening | `/etc/nginx/conf.d/10-hardening.conf` |
+| nginx UTF-8 | `/etc/nginx/conf.d/20-charset.conf` (`charset utf-8;`) |
+| nginx security headers | `/etc/nginx/snippets/security-headers.conf` (included per 443 server block) |
+| MariaDB | `/etc/my.cnf.d/10-local.cnf`, `/etc/my.cnf.d/20-nextcloud.cnf` |
+| PHP-FPM socket dir | `/etc/systemd/system/php-fpm.service.d/runtime.conf` |
+| Cockpit localhost only | `/etc/systemd/system/cockpit.socket.d/listen.conf` |
+
+**Why it matters:** "Where do I change X so it survives an update?" is a classic exam question.
+
+---
+
+## Packages: zypper & rpm
+
+```
+zypper se -s <name>
+sudo zypper in / rm --clean-deps <pkg>
+sudo zypper -n in --dry-run <pkg>             # -n: non-interactive (needed with pipes)
+zypper lr -d
+zypper ps -s                                  # processes using deleted libraries
+```
+**Theory**
+- **Leap 16: no separate update/backports repos**: updates arrive via `repo-oss`/`repo-non-oss`.
+- `bp161` in a version = Backports (community) ↔ SUSE **Package Hub** on SLES. `160100` = core.
+- Recommends: `solver.onlyRequires = true` (in a `zypp.conf.d` drop-in) → only hard dependencies. Install recommends explicitly with `zypper in --recommends`.
+- `%config(noreplace)`: a modified config file survives updates, the new version arrives as `.rpmnew`. That's why the PHP default pool `www.conf` was *overwritten with a comment* instead of deleted (rpm would restore a missing file).
+- Patterns (`zypper se -t pattern`) bundle packages: convenient, but less transparent.
+- "Package not found" can mean the feature moved: PHP 8.5 has OPcache built in → no `php8-opcache`.
+
+---
+
+## systemd
+
+**Timer + oneshot service (nvim updater example)**
+```ini
+# /etc/systemd/system/nvim-update.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nvim-update
+ProtectSystem=strict
+ReadWritePaths=/opt /usr/local/bin
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+# /etc/systemd/system/nvim-update.timer
+[Timer]
+OnCalendar=weekly
+RandomizedDelaySec=1h
+Persistent=true
+[Install]
+WantedBy=timers.target
+```
+```
+sudo systemctl daemon-reload
+sudo systemctl enable --now nvim-update.timer
+systemctl list-timers
+sudo journalctl -u nvim-update -n 20 --no-pager
+systemctl status <unit>        # exit 3 = inactive, normal for a finished oneshot
+```
+**Theory**
+- Socket activation: `cockpit.socket` listens, starts `cockpit.service` on demand.
+- `RuntimeDirectory=` creates `/run/<name>` at service start (correct SELinux label, cleaned up on stop).
+- Sandboxing options (`ProtectSystem`, `ProtectHome`, `PrivateTmp`, `NoNewPrivileges`); `Nice=` / `IOSchedulingClass=idle` for background jobs.
+- Journal access without sudo: group `systemd-journal`.
+- `ExecStartPre` that waits (e.g. for Xorg) hits the default 90 s start timeout → `TimeoutStartSec=infinity` in a drop-in.
+- Template units: `valkey@nextcloud.service` = template `valkey@.service` with instance `nextcloud` (`%i` → reads `/etc/valkey/nextcloud.conf`).
+- Interval timers: `OnBootSec=` + `OnUnitActiveSec=` (relative) vs `OnCalendar=` (wall clock).
+
+---
+
+## Cockpit (SLES 16 replaces YaST)
+
+```
+sudo zypper in cockpit cockpit-ws cockpit-ws-selinux cockpit-bridge cockpit-system \
+  cockpit-selinux cockpit-networkmanager cockpit-firewalld cockpit-storaged \
+  cockpit-snapshots cockpit-repos cockpit-bootloader
+# /etc/systemd/system/cockpit.socket.d/listen.conf
+[Socket]
+ListenStream=
+ListenStream=127.0.0.1:9090
+sudo systemctl enable --now cockpit.socket
+ss -tlnp | grep 9090
+# from the workstation:
+ssh -L 9090:127.0.0.1:9090 vps   → https://localhost:9090
+```
+- Default port 9090, PAM login (password, not SSH key), "administrative access" = sudo.
+- SUSE-specific modules: snapshots (Snapper), repos, bootloader, the YaST replacements.
+- `cockpit-ws-selinux` needed under enforcing.
+
+---
+
+## SSH hardening
+
+```
+# /etc/ssh/sshd_config.d/10-hardening.conf
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+AuthenticationMethods publickey
+```
+```
+sudo grep -n -i '^include' /etc/ssh/sshd_config   # drop-in dir must be included
+sudo sshd -t                                     # syntax check
+sudo sshd -T | grep -Ei 'passwordauth|kbdinteractive|permitroot|authenticationmethods'
+sudo systemctl reload sshd                       # keeps existing sessions
+ssh -o PubkeyAuthentication=no user@host         # must fail
+```
+- sshd uses the **first** value it reads → a drop-in in `/etc/ssh/sshd_config.d/` beats the vendor file in `/usr/etc/ssh/sshd_config.d/`.
+- Always keep one session open while testing. A fresh Leap install may have sshd disabled.
+- Server options in the **client** file `/etc/ssh/ssh_config` (`AllowUsers`, `PermitRootLogin`) make every `ssh` call abort with "Bad configuration option".
+- `Host` names in `~/.ssh/config` match case-sensitively.
+- Pasted heredocs can get auto-indented so the closing `EOF` is never recognised → `printf`, `echo … | sudo tee`, or an editor.
+
+---
+
+## Firewall: firewalld + provider firewall
+
+```
+sudo firewall-cmd --get-active-zones
+sudo firewall-cmd --list-all
+sudo firewall-cmd --permanent --add-service=http --add-service=https
+sudo firewall-cmd --permanent --remove-service=dhcpv6-client
+sudo firewall-cmd --permanent --zone=drop --add-rich-rule='rule family="ipv4" source address="10.10.10.2/32" service name="ssh" accept'
+sudo firewall-cmd --reload                       # --permanent only applies after reload
+```
+- Defense in depth: the provider's network firewall runs on the host in front of the VM and holds even if the VM is compromised. Open a port in both places; if something is unreachable, check both.
+- Tunnel interfaces go into the `drop` zone; single exceptions as rich rules.
+- On laptops, zones per NetworkManager connection (`nmcli connection modify <con> connection.zone home`) close the same Wi-Fi card in cafés and open it at home.
+
+---
+
+## Automatic updates and reboots
+
+```
+sudo zypper in os-update rebootmgr
+sudo systemctl enable --now rebootmgr.service os-update.timer
+sudo rebootmgrctl set-strategy maint-window
+sudo rebootmgrctl set-window 03:40 45m
+```
+- Overrides in `/etc/os-update.conf` (only changed variables). `UPDATE_CMD`: `auto` | `security` | `up` | `dup`.
+- Services using replaced libraries are restarted; a reboot is only requested when needed (`zypper needs-rebooting` → exit 102).
+- A run fails with "System management is locked" if someone runs zypper by hand at that moment; the next run retries.
+- Night check: `journalctl --list-boots`, `rpm -qa --last | head`, `/var/log/zypp/history`, `snapper list`, `zypper ps -s`.
+- TRIM: `lsblk --discard`, Btrfs `discard=async`, `fstrim.timer`.
+
+---
+
+## Web stack and TLS
+
+- nginx: `conf.d/` = global `http {}` settings, `vhosts.d/*.conf` = one file per site, `nginx -t` before every reload.
+- PHP 8.5: pools in `/etc/php8/fpm/php-fpm.d/`, ini drop-ins in `/etc/php8/conf.d/` (CLI + FPM). One pool per app with its own system user (`useradd -r -U -M -s /usr/sbin/nologin`) and a 0660 Unix socket instead of TCP.
+- `%config(noreplace)`: a modified config file survives updates and the new version arrives as `.rpmnew`; deleting a packaged config makes rpm restore it → overwrite with a comment instead.
+- certbot in webroot mode keeps the nginx config under your control; a deploy hook reloads nginx after renewal; `certbot renew --dry-run`.
+- HSTS can't be revoked on the visitor side → the domain must always have a valid certificate. No `includeSubDomains` before every subdomain runs HTTPS.
+- CAA record (`0 issue "letsencrypt.org"`) restricts which CA may issue certificates.

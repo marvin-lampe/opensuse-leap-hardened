@@ -1,0 +1,46 @@
+#!/bin/bash
+# morning-report (daily 04:45): sends only if something happened overnight:
+#   - os-update changed packages (manual zypper runs are filtered out by time window)
+#   - an automatic or unexpected reboot happened, or a reboot is pending
+#   - the borg backup failed or did not run
+# "-n" = dry run (print instead of sending).
+set -u
+msg=""; prio=default
+since=$(date -d '24 hours ago' +%s)
+
+# 1. packages changed by os-update. The journal survives reboots; systemd's own
+#    unit timestamps reset at boot, and the reboot window lies between update and report.
+start=$(journalctl -u os-update.service --since '24 hours ago' -q -o short-iso --no-pager | grep 'Starting Update of system' | tail -n 1 | cut -d' ' -f1)
+if [ -n "$start" ]; then
+    end=$(journalctl -u os-update.service --since "$start" -q -o short-iso --no-pager | grep -E 'Finished Update of system|Failed' | head -n 1 | cut -d' ' -f1)
+    s=$(date -d "$start" '+%F %T'); e=$(date -d "${end:-now}" '+%F %T')
+    pk=$(awk -F'|' -v s="$s" -v e="$e" '$1>=s && $1<=e && $2 ~ /^(install|remove)$/ {print "  " $2 " " $3 " " $4}' /var/log/zypp/history)
+    [ -n "$pk" ] && msg+="Packages changed by os-update ($s):"$'\n'"$pk"$'\n\n'
+fi
+
+# 2. reboot in the last 24 h that wasn't issued by an admin via sudo
+boot=$(( $(date +%s) - $(cut -d. -f1 /proc/uptime) ))
+if [ "$boot" -ge "$since" ]; then
+    if ! journalctl -b -1 _COMM=sudo -q --no-pager 2>/dev/null | grep -qE 'COMMAND=.*(reboot|shutdown|poweroff)'; then
+        msg+="Rebooted at $(date -d @"$boot" '+%F %T') (automatic or unexpected)"$'\n\n'
+    fi
+fi
+
+# 3. reboot still pending (zypper exit code 102)
+zypper -q needs-rebooting >/dev/null 2>&1
+[ $? -eq 102 ] && msg+="Reboot needed (core libraries/kernel updated) - rebootmgr does it in the next window"$'\n\n'
+
+# 4. borg
+bj=$(journalctl -u borg-backup.service --since '24 hours ago' -q -o cat --no-pager)
+if echo "$bj" | grep -q 'Failed with result'; then
+    prio=high; msg+="borg backup FAILED - see: journalctl -u borg-backup"$'\n'
+elif ! echo "$bj" | grep -q 'Deactivated successfully'; then
+    prio=high; msg+="borg backup did not run in the last 24 h"$'\n'
+fi
+
+if [ "${1:-}" = "-n" ]; then
+    echo "${msg:-nothing to report}"
+elif [ -n "$msg" ]; then
+    /usr/local/sbin/vps-notify "vps: morning report" "$msg" "$prio"
+fi
+exit 0

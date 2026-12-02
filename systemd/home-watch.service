@@ -1,0 +1,11 @@
+[Unit]
+Description=Check home server health
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/home-watch
+StateDirectory=home-watch
+PrivateTmp=yes
+ProtectHome=yes
