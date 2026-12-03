@@ -205,3 +205,4 @@ sudo rebootmgrctl set-window 03:40 45m
 - **`ssh_config` is not `sshd_config`:** server options in the client file break every outgoing ssh call with "Bad configuration option".
 - **Short-lived certificates:** some ACME setups renew every few days, so a fixed 14-day expiry warning fires immediately. Set thresholds per certificate type.
 - **Pasting into a terminal:** a pager (`systemctl`, `journalctl`) or a password prompt swallows the following pasted lines. Use `--no-pager` and paste interactive commands one at a time.
+- **Test sandbox options before writing the drop-in:** `systemd-run --wait --pipe -p CapabilityBoundingSet=… -p NoNewPrivileges=yes …` runs the risky commands with the same restrictions. A blocked check in a watch script would otherwise turn into a false alarm.

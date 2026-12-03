@@ -19,3 +19,12 @@ Notes:
 - Unit runtime properties (`ExecMainStartTimestamp`) reset at boot. Scripts that
   look back across a reboot read the journal instead.
 - A long-running first backup needs `TimeoutStartSec=infinity` on the service.
+
+## Sandboxing
+
+Own units get a `20-hardening.conf` drop-in (stored here as `<unit>.d-20-hardening.conf`): read-only system (`ProtectSystem=strict`) with explicit `ReadWritePaths=`, no new privileges, kernel and cgroup protection, restricted address families, and an empty or minimal capability set. Checked with `systemd-analyze security <unit>`:
+
+| Unit | Before | After |
+|---|---|---|
+| nextcloud-cron.service | 9.2 UNSAFE | 3.0 OK |
+| home-watch.service | 9.0 UNSAFE | 3.6 OK |

@@ -71,6 +71,7 @@ hosting come from EU-based providers.
 ## Results (December 2026)
 
 - SSL Labs: A+ · securityheaders.com: A+ (IPv4 and IPv6)
+- systemd-analyze security: own timer jobs sandboxed from 9.x (UNSAFE) to about 3 (OK)
 - SPF, DKIM, and DMARC set up and verified (aggregate reports: pass)
 - File restore from backup tested; full disaster-recovery test planned
 
