@@ -28,3 +28,7 @@ Own units get a `20-hardening.conf` drop-in (stored here as `<unit>.d-20-hardeni
 |---|---|---|
 | nextcloud-cron.service | 9.2 UNSAFE | 3.0 OK |
 | home-watch.service | 9.0 UNSAFE | 3.6 OK |
+| morning-report.service | 9.6 UNSAFE | 3.8 OK |
+| nextcloud-update.service | 9.6 UNSAFE | 5.4 MEDIUM |
+
+Exceptions: units that send mail keep `NoNewPrivileges` off, because sendmail hands mail to the setgid helper postdrop. The update job stays moderate (`ProtectSystem=full`, no capability limits) because it switches users and relabels files owned by the web user.

@@ -206,3 +206,8 @@ sudo rebootmgrctl set-window 03:40 45m
 - **Short-lived certificates:** some ACME setups renew every few days, so a fixed 14-day expiry warning fires immediately. Set thresholds per certificate type.
 - **Pasting into a terminal:** a pager (`systemctl`, `journalctl`) or a password prompt swallows the following pasted lines. Use `--no-pager` and paste interactive commands one at a time.
 - **Test sandbox options before writing the drop-in:** `systemd-run --wait --pipe -p CapabilityBoundingSet=… -p NoNewPrivileges=yes …` runs the risky commands with the same restrictions. A blocked check in a watch script would otherwise turn into a false alarm.
+- **`NoNewPrivileges` breaks mail:** sendmail hands mail to the setgid helper postdrop. With `NoNewPrivileges=yes` the setgid bit and the SELinux transition are ignored, so mail fails quietly. `RestrictSUIDSGID` is fine: it only stops creating setuid files.
+- **`PrivateTmp` and zypper under SELinux:** zypper labels its temp directory `rpm_var_cache_t`, which systemd may not remove when the unit ends. Result: an AVC and a leftover directory per run.
+- **openSUSE postfix and SASL:** "No worthy mechs found" means the `cyrus-sasl-plain` package is missing.
+- **App passwords:** some providers keep separate app passwords for mail and for DAV/ActiveSync. An SMTP-only password limits the damage if the server is compromised.
+- **Hidden password prompts:** pasting into `read -s` or a password prompt can arrive truncated. Read the secret visibly once and check its length with `${#P}` before using it.

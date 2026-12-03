@@ -71,7 +71,7 @@ hosting come from EU-based providers.
 ## Results (December 2026)
 
 - SSL Labs: A+ · securityheaders.com: A+ (IPv4 and IPv6)
-- systemd-analyze security: own timer jobs sandboxed from 9.x (UNSAFE) to about 3 (OK)
+- systemd-analyze security: own timer jobs sandboxed from 9.x (UNSAFE) to between 3.0 (OK) and 5.4 (MEDIUM)
 - SPF, DKIM, and DMARC set up and verified (aggregate reports: pass)
 - File restore from backup tested; full disaster-recovery test planned
 
@@ -82,13 +82,14 @@ hosting come from EU-based providers.
     monitoring/   health-check, alerting and morning-report scripts
     backup/       borg script with pre-backup dump, restricted-key setup
     nextcloud/    PHP-FPM pool, PHP and MariaDB settings, update script
+    postfix/      authenticated outbound mail relay, localhost only
     selinux/      notes on contexts, booleans, and pitfalls
     notes/        SCA study notes written while building this
 
 ## Status
 
 Running in production since late November 2026. DNSSEC activation at the
-registrar and outbound mail from the server are pending.
+registrar is pending.
 
 ## License
 
