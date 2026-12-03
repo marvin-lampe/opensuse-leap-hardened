@@ -35,7 +35,8 @@ Details that mattered:
 Restore test:
 
 ```
-mkdir /tmp/restore-test && cd /tmp/restore-test
+d=$(mktemp -d) && cd "$d"
 borg extract ::<archive> etc/nginx etc/ssh/sshd_config.d
 diff -r etc/nginx /etc/nginx          # identical
+cd / && rm -rf "$d"
 ```

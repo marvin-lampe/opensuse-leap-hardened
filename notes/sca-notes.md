@@ -24,17 +24,15 @@ sudo snapper rollback <nr>
 cat /etc/os-release
 ```
 
-**Why it matters:** upgrades and rollbacks are the core of SUSE system maintenance.
-
 ---
 
 ## Config layout: `/usr/etc` vs `/etc`, drop-ins
 
 **Theory**
 - SLES/Leap 16: vendor defaults live in `/usr/etc/…`, admin changes in `/etc/…` (UAPI.6 config spec / "hermetic /usr").
-- Prefer **drop-in files** over editing the main file → package updates never overwrite your changes.
-- sshd: **first** value read wins → your drop-in in `/etc/ssh/sshd_config.d/` is included *before* the vendor one in `/usr/etc/ssh/sshd_config.d/`.
-- systemd: in a drop-in, an empty assignment (`ListenStream=`) **resets** the list before you set the new value.
+- Prefer **drop-in files** over editing the main file → package updates never overwrite local changes.
+- sshd: **first** value read wins → the drop-in in `/etc/ssh/sshd_config.d/` is included *before* the vendor one in `/usr/etc/ssh/sshd_config.d/`.
+- systemd: in a drop-in, an empty assignment (`ListenStream=`) **resets** the list before the new value is set.
 
 **Drop-ins used**
 | Purpose | File |
@@ -168,9 +166,9 @@ sudo firewall-cmd --permanent --remove-service=dhcpv6-client
 sudo firewall-cmd --permanent --zone=drop --add-rich-rule='rule family="ipv4" source address="10.10.10.2/32" service name="ssh" accept'
 sudo firewall-cmd --reload                       # --permanent only applies after reload
 ```
-- Defense in depth: the provider's network firewall runs on the host in front of the VM and holds even if the VM is compromised. Open a port in both places; if something is unreachable, check both.
+- Defense in depth: the provider's network firewall runs on the host in front of the VM and holds even if the VM is compromised. A port needs to be opened in both places; if something is unreachable, check both.
 - Tunnel interfaces go into the `drop` zone; single exceptions as rich rules.
-- On laptops, zones per NetworkManager connection (`nmcli connection modify <con> connection.zone home`) close the same Wi-Fi card in cafés and open it at home.
+- On laptops, zones per NetworkManager connection (`nmcli connection modify <con> connection.zone home`): the same Wi-Fi card is closed on public networks and open at home.
 
 ---
 
@@ -198,3 +196,12 @@ sudo rebootmgrctl set-window 03:40 45m
 - certbot in webroot mode keeps the nginx config under your control; a deploy hook reloads nginx after renewal; `certbot renew --dry-run`.
 - HSTS can't be revoked on the visitor side → the domain must always have a valid certificate. No `includeSubDomains` before every subdomain runs HTTPS.
 - CAA record (`0 issue "letsencrypt.org"`) restricts which CA may issue certificates.
+
+## Lessons learned
+
+- **Temporary files:** use `mktemp -d` (mode 700) or `$XDG_RUNTIME_DIR` instead of writing straight to `/tmp`, where the default umask leaves files world-readable. Services with `PrivateTmp=` get their own `/tmp` anyway.
+- **`mv` keeps SELinux labels:** after the Nextcloud updater moves files into place, run `restorecon -R`, otherwise the code stays writable for the web process.
+- **nginx reload race:** `systemctl reload` returns before the new workers take over, so a test right after can still hit the old config. Wait a second or restart.
+- **`ssh_config` is not `sshd_config`:** server options in the client file break every outgoing ssh call with "Bad configuration option".
+- **Short-lived certificates:** some ACME setups renew every few days, so a fixed 14-day expiry warning fires immediately. Set thresholds per certificate type.
+- **Pasting into a terminal:** a pager (`systemctl`, `journalctl`) or a password prompt swallows the following pasted lines. Use `--no-pager` and paste interactive commands one at a time.
