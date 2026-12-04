@@ -51,7 +51,7 @@ that an update disables are re-enabled or reported; major upgrades are flagged
 for manual handling.
 
 **Alert on change, not on noise.** systemd `OnFailure=` hooks on critical services
-send push notifications via ntfy. The VPS and the home server check each other
+send notifications via ntfy and email. The VPS and the home server check each other
 (websites, Nextcloud status, certificate expiry, backup freshness, tunnel) and
 alert only when a state changes. A morning report is sent only if something
 happened overnight (automatic updates, an unplanned reboot, a failed backup).
