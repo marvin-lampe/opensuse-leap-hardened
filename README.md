@@ -23,7 +23,7 @@ Hostnames, addresses, and secrets are replaced with placeholders
     vps ◄──── WireGuard ────► home server
        └─ nightly borg backup (append-only) ──►┘
        ┌◄── off-site copy of the home server's config (append-only) ──┘
-       └─ mutual health checks every 5 min ◄──►┘
+       └─ mutual health checks every few minutes ◄──►┘
 
 ## Design decisions
 
@@ -53,7 +53,7 @@ for manual handling.
 **Alert on change, not on noise.** systemd `OnFailure=` hooks on critical services
 send notifications via ntfy and email. The VPS and the home server check each other
 (websites, Nextcloud status, certificate expiry, backup freshness, tunnel) and
-alert only when a state changes. A morning report is sent only if something
+alert only when a state changes. The home side confirms a change over two consecutive runs, so the provider's nightly snapshot (filesystem frozen for under a minute) does not trigger an alert. A morning report is sent only if something
 happened overnight (automatic updates, an unplanned reboot, a failed backup).
 
 **Privacy by default.** Access logs store shortened IP addresses and are deleted

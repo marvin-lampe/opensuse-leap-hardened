@@ -211,3 +211,4 @@ sudo rebootmgrctl set-window 03:40 45m
 - **openSUSE postfix and SASL:** "No worthy mechs found" means the `cyrus-sasl-plain` package is missing.
 - **App passwords:** some providers keep separate app passwords for mail and for DAV/ActiveSync. An SMTP-only password limits the damage if the server is compromised.
 - **Hidden password prompts:** pasting into `read -s` or a password prompt can arrive truncated. Read the secret visibly once and check its length with `${#P}` before using it.
+- **Provider snapshots freeze the VM:** the nightly backup at the provider freezes the filesystem through `qemu-guest-agent` (`guest-fsfreeze` / `guest-fsthaw` in the journal) for under a minute. Static pages still load, anything that writes (Nextcloud, database) hangs. A watch should confirm a problem over two runs before alerting; with a 2.5 min interval the alert delay stays at 2.5 to 5 min.

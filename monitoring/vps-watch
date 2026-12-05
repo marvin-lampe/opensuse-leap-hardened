@@ -33,6 +33,12 @@ hs=$(wg show wg-vps latest-handshakes 2>/dev/null | awk '{print $2}')
 
 now=$(printf '%s\n' "${problems[@]}")
 old=$(cat "$STATE" 2>/dev/null)
+
+# debounce: report a change only if two consecutive runs agree
+# (the provider snapshot freezes the VPS filesystem for under a minute every night)
+PENDING=/var/lib/vps-watch/pending
+if [ "$now" = "$old" ]; then rm -f "$PENDING"; exit 0; fi
+if [ "$now" != "$(cat "$PENDING" 2>/dev/null)" ]; then printf '%s' "$now" > "$PENDING"; exit 0; fi
 if [ "$now" != "$old" ]; then
     if [ -n "$now" ]; then
         title="vps: problem"; prio=high; tags=warning; msg="$now"
