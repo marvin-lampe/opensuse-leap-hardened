@@ -72,6 +72,7 @@ hosting come from EU-based providers.
 
 - SSL Labs: A+ · securityheaders.com: A+ (IPv4 and IPv6)
 - systemd-analyze security: own timer jobs sandboxed from 9.x (UNSAFE) to between 3.0 (OK) and 5.4 (MEDIUM)
+- DNSSEC: chain from the root zone validates (`delv`: fully validated)
 - SPF, DKIM, and DMARC set up and verified (aggregate reports: pass)
 - File restore from backup tested; full disaster-recovery test planned
 
@@ -88,8 +89,7 @@ hosting come from EU-based providers.
 
 ## Status
 
-Running in production since late November 2026. DNSSEC activation at the
-registrar is pending.
+Running in production since late November 2026. DNSSEC is active: the DNS host signs the zone, the DS record is at the registry.
 
 ## License
 
