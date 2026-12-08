@@ -63,6 +63,8 @@ and known AI crawlers are blocked.
 **Config the SUSE way.** Vendor defaults stay in `/usr/etc`, my changes live as
 drop-ins in `/etc`, so updates never overwrite them.
 
+**Post-quantum where it is available.** SSH uses the hybrid key exchange mlkem768x25519 (OpenSSH default), HTTPS negotiates X25519MLKEM768 (OpenSSL 3.5), and the WireGuard tunnel adds a pre-shared key, so recorded traffic stays protected even if X25519 falls. Host and user keys are still Ed25519 and move to hybrid ML-DSA keys once the distribution ships OpenSSH 10.6. Data at rest (borg, LUKS) uses symmetric cryptography and is not affected.
+
 **Licensing and providers chosen on purpose.** The stack is built from GPL, AGPL,
 BSD, and Apache-licensed software. Valkey (BSD) replaces Redis, which left open
 source in 2024 and only partly returned under AGPL in 2025. DNS, mail, and
@@ -73,6 +75,7 @@ hosting come from EU-based providers.
 - SSL Labs: A+ · securityheaders.com: A+ (IPv4 and IPv6)
 - systemd-analyze security: own timer jobs sandboxed from 9.x (UNSAFE) to between 3.0 (OK) and 5.4 (MEDIUM)
 - DNSSEC: chain from the root zone validates (`delv`: fully validated)
+- Post-quantum key exchange verified: SSH `mlkem768x25519-sha256`, TLS `X25519MLKEM768`
 - SPF, DKIM, and DMARC set up and verified (aggregate reports: pass)
 - File restore from backup tested; full disaster-recovery test planned
 
