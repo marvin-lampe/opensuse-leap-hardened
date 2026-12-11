@@ -9,7 +9,8 @@ All scheduled work runs as oneshot services with timers (no cron). Night schedul
 | 03:40-04:25 | `rebootmgr` maintenance window (only if a reboot is needed) |
 | 04:45 | `morning-report` |
 | Mon 04:55 | `nextcloud-update` |
-| every 5 min | `nextcloud-cron`, `home-watch` |
+| every 5 min | `nextcloud-cron` |
+| every 2.5 min | `home-watch` |
 
 Notes:
 

@@ -1,8 +1,10 @@
 #!/bin/bash
-# home-watch (runs on vps every 5 min): is the home server up and healthy?
-# Pushes only on state changes; stays quiet if the VPS's own connectivity is down.
+# home-watch (runs on vps every 2.5 min): is the home server up and healthy?
+# Pushes only on confirmed state changes (two matching runs); stays quiet if the
+# VPS's own connectivity is down.
 set -u
 STATE=/var/lib/home-watch/last          # StateDirectory=home-watch
+PENDING=/var/lib/home-watch/pending     # unconfirmed change from the previous run
 LOG=/var/log/home-watch.log
 NTFY=$(cat /etc/notify/ntfy-url)
 HOME_TUNNEL=10.10.10.2                   # placeholder
@@ -15,20 +17,25 @@ curl -fsS -m 10 -o /dev/null https://ntfy.sh || exit 0
 ping -c 2 -W 3 "$HOME_TUNNEL" >/dev/null || problems+=("home server not reachable through the tunnel")
 timeout 5 bash -c "</dev/tcp/$HOME_TUNNEL/$HOME_SSH_PORT" 2>/dev/null || problems+=("home server SSH not answering")
 
-# 05:20-05:50: planned nightly maintenance stops the service on purpose -> keep the previous result
+# 05:20-06:20: the home server's nightly backup and updates stop the service on purpose
+# -> keep the previous web and TLS results instead of checking
 hm=$(date +%H%M)
-if [ "$hm" -ge 0520 ] && [ "$hm" -lt 0550 ]; then
-    grep -q 'home web service' "$STATE" 2>/dev/null && problems+=("home web service not healthy")
+if [ "$hm" -ge 0520 ] && [ "$hm" -lt 0620 ]; then
+    while read -r l; do problems+=("$l"); done < <(grep -E '^(home web service|certificate )' "$STATE" 2>/dev/null)
 else
     status=$(curl -fsS -m 20 "https://$HOME_WEB/status.php") || status=""
     echo "$status" | grep -q '"installed":true' && echo "$status" | grep -q '"maintenance":false' \
         || problems+=("home web service not healthy")
-fi
 
-# certificate must stay valid for at least 24 h
-echo | openssl s_client -connect "$HOME_WEB:443" -servername "$HOME_WEB" 2>/dev/null \
-    | openssl x509 -noout -checkend 86400 >/dev/null \
-    || problems+=("certificate $HOME_WEB expires within 24 h")
+    # certificate must stay valid for at least 24 h; a failed handshake is reported as such,
+    # not as an expiring certificate
+    cert=$(echo | openssl s_client -connect "$HOME_WEB:443" -servername "$HOME_WEB" 2>/dev/null | openssl x509 2>/dev/null)
+    if [ -z "$cert" ]; then
+        problems+=("home web service not reachable via TLS")
+    elif ! echo "$cert" | openssl x509 -noout -checkend 86400 >/dev/null; then
+        problems+=("certificate $HOME_WEB expires within 24 h")
+    fi
+fi
 
 # the home server's off-site config backup arrives here; borg writes new files with every run
 [ -n "$(find /var/lib/borg-incoming/repo -type f -newermt '26 hours ago' -print -quit)" ] \
@@ -36,13 +43,17 @@ echo | openssl s_client -connect "$HOME_WEB:443" -servername "$HOME_WEB" 2>/dev/
 
 now=$(printf '%s\n' "${problems[@]}")
 old=$(cat "$STATE" 2>/dev/null)
-if [ "$now" != "$old" ]; then
-    if [ -n "$now" ]; then
-        title="home server: problem"; prio=high; tags=warning; msg="$now"
-    else
-        title="home server: all OK again"; prio=default; tags=white_check_mark; msg="All checks pass"
-    fi
-    printf '=== %s %s\n%s\n\n' "$(date '+%F %T')" "$title" "$msg" >> "$LOG"
-    curl -fsS -m 10 -H "Title: $title" -H "Priority: $prio" -H "Tags: $tags" -d "$msg" "$NTFY" >/dev/null \
-        && printf '%s' "$now" > "$STATE"      # saved only if the push worked -> retried next run
+
+# debounce: report a change only if two consecutive runs agree
+# (the provider snapshot or a short restart must not cause an alert)
+if [ "$now" = "$old" ]; then rm -f "$PENDING"; exit 0; fi
+if [ "$now" != "$(cat "$PENDING" 2>/dev/null)" ]; then printf '%s' "$now" > "$PENDING"; exit 0; fi
+
+if [ -n "$now" ]; then
+    title="home server: problem"; prio=high; tags=warning; msg="$now"
+else
+    title="home server: all OK again"; prio=default; tags=white_check_mark; msg="All checks pass"
 fi
+printf '=== %s %s\n%s\n\n' "$(date '+%F %T')" "$title" "$msg" >> "$LOG"
+curl -fsS -m 10 -H "Title: $title" -H "Priority: $prio" -H "Tags: $tags" -d "$msg" "$NTFY" >/dev/null \
+    && printf '%s' "$now" > "$STATE"      # saved only if the push worked -> retried next run
