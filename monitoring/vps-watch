@@ -1,8 +1,10 @@
 #!/bin/bash
-# vps-watch (runs on the home server every 5 min): is vps up and healthy?
-# Pushes only on state changes; stays quiet if the home connection is down.
+# vps-watch (runs on the home server every 2.5 min): is vps up and healthy?
+# Pushes only on confirmed state changes (two matching runs); stays quiet if the
+# home connection is down.
 set -u
 STATE=/var/lib/vps-watch/last          # StateDirectory=vps-watch
+PENDING=/var/lib/vps-watch/pending     # unconfirmed change from the previous run
 LOG=/var/log/vps-watch.log
 NTFY=$(cat /etc/vps-watch/ntfy-url)
 problems=()
@@ -15,10 +17,15 @@ status=$(curl -fsS -m 15 https://cloud.example.org/status.php) || status=""
 echo "$status" | grep -q '"installed":true' && echo "$status" | grep -q '"maintenance":false' \
     || problems+=("Nextcloud not healthy (status.php)")
 
+# certificates must stay valid for at least 14 days (certbot renews at 30 days left);
+# a failed handshake is reported as such, not as an expiring certificate
 for h in example.org cloud.example.org; do
-    echo | timeout 15 openssl s_client -connect "$h:443" -servername "$h" 2>/dev/null \
-        | openssl x509 -noout -checkend $((14*86400)) >/dev/null \
-        || problems+=("certificate $h expires within 14 days")
+    cert=$(echo | timeout 15 openssl s_client -connect "$h:443" -servername "$h" 2>/dev/null | openssl x509 2>/dev/null)
+    if [ -z "$cert" ]; then
+        problems+=("$h not reachable via TLS")
+    elif ! echo "$cert" | openssl x509 -noout -checkend $((14*86400)) >/dev/null; then
+        problems+=("certificate $h expires within 14 days")
+    fi
 done
 
 # the VPS's backup repository lives on this machine: borg writes new files with every run,
@@ -36,16 +43,14 @@ old=$(cat "$STATE" 2>/dev/null)
 
 # debounce: report a change only if two consecutive runs agree
 # (the provider snapshot freezes the VPS filesystem for under a minute every night)
-PENDING=/var/lib/vps-watch/pending
 if [ "$now" = "$old" ]; then rm -f "$PENDING"; exit 0; fi
 if [ ! -f "$PENDING" ] || [ "$now" != "$(cat "$PENDING")" ]; then printf '%s' "$now" > "$PENDING"; exit 0; fi
-if [ "$now" != "$old" ]; then
-    if [ -n "$now" ]; then
-        title="vps: problem"; prio=high; tags=warning; msg="$now"
-    else
-        title="vps: all OK again"; prio=default; tags=white_check_mark; msg="All checks pass"
-    fi
-    printf '=== %s %s\n%s\n\n' "$(date '+%F %T')" "$title" "$msg" >> "$LOG"
-    curl -fsS -m 10 -H "Title: $title" -H "Priority: $prio" -H "Tags: $tags" -d "$msg" "$NTFY" >/dev/null \
-        && printf '%s' "$now" > "$STATE"
+
+if [ -n "$now" ]; then
+    title="vps: problem"; prio=high; tags=warning; msg="$now"
+else
+    title="vps: all OK again"; prio=default; tags=white_check_mark; msg="All checks pass"
 fi
+printf '=== %s %s\n%s\n\n' "$(date '+%F %T')" "$title" "$msg" >> "$LOG"
+curl -fsS -m 10 -H "Title: $title" -H "Priority: $prio" -H "Tags: $tags" -d "$msg" "$NTFY" >/dev/null \
+    && printf '%s' "$now" > "$STATE"      # saved only if the push worked -> retried next run

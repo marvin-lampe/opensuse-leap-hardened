@@ -45,7 +45,7 @@ now=$(printf '%s\n' "${problems[@]}")
 old=$(cat "$STATE" 2>/dev/null)
 
 # debounce: report a change only if two consecutive runs agree
-# (the provider snapshot or a short restart must not cause an alert)
+# (a short restart or network glitch must not cause an alert)
 if [ "$now" = "$old" ]; then rm -f "$PENDING"; exit 0; fi
 if [ ! -f "$PENDING" ] || [ "$now" != "$(cat "$PENDING")" ]; then printf '%s' "$now" > "$PENDING"; exit 0; fi
 
