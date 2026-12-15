@@ -45,4 +45,7 @@ clients that can't do 2FA.
 
 Updates: the web updater can't work by design because the code is read-only for the web
 process under SELinux. Updates run on the CLI (`updater.phar`), followed by
-`restorecon -R` (see the comment in `nextcloud-update`).
+`restorecon -R` (see the comment in `nextcloud-update`). `updater.phar` needs the
+Phar extension, which openSUSE ships as a separate package (`php8-phar`). After
+the code swap, `systemctl reload php-fpm` clears OPcache so no request runs old
+code against the new version.

@@ -18,6 +18,9 @@ if [ -n "$new" ]; then
     if [ "${new%.*}" = "${cur%.*}" ]; then
         if systemctl start borg-backup.service; then          # fresh backup first
             out=$(runuser -u nextcloud -- php "$NC/updater/updater.phar" --no-interaction 2>&1)
+            # OPcache in PHP-FPM serves the old code for up to revalidate_freq (60 s); a request in
+            # that window sees the new version in config.php and fails with "downgrade attempt"
+            systemctl reload php-fpm
             "${OCC[@]}" upgrade >/dev/null 2>&1
             "${OCC[@]}" maintenance:mode --off >/dev/null 2>&1
             "${OCC[@]}" db:add-missing-indices >/dev/null 2>&1

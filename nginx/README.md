@@ -5,6 +5,7 @@
 | `conf.d/05-anon-log.conf` | access log with shortened IPs (privacy) |
 | `conf.d/20-charset.conf` | UTF-8 for static files |
 | `conf.d/30-ai-bots.conf` + `snippets/block-ai-bots.conf` | 403 for known AI crawlers |
+| `conf.d/40-html-nocache.conf` | HTML is revalidated on every visit |
 | `snippets/security-headers.conf` | headers for the static site |
 | `snippets/nextcloud-headers.conf` | headers for Nextcloud |
 | `vhosts.d/00-default.conf` | catch-all that drops scanners |
