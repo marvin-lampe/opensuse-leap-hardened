@@ -50,6 +50,12 @@ Nextcloud patch releases are applied automatically after a fresh backup; apps
 that an update disables are re-enabled or reported; major upgrades are flagged
 for manual handling.
 
+**Mitigate before the patch arrives.** When "Dirty Wrap" (CVE-2026-145930), a kernel
+flaw that lets any local user become root, was published with a working exploit and no
+fixed openSUSE kernel yet, I blocked the vulnerable `tls` kernel module within two days.
+That also meant finding why it couldn't be unloaded: nginx's OpenSSL attached it to every
+HTTPS connection without using it. See [`kernel/`](kernel/).
+
 **Alert on change, not on noise.** systemd `OnFailure=` hooks on critical services
 send notifications via ntfy and email. The VPS and the home server check each other
 (websites, Nextcloud status, certificate expiry, backup freshness, tunnel) and

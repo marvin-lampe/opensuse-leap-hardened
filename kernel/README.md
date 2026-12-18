@@ -1,0 +1,26 @@
+# Kernel
+
+| File | Goes to | Purpose |
+|---|---|---|
+| `modprobe.d/dirtywrap.conf` | `/etc/modprobe.d/` | **temporary:** blocks the `tls` module ("Dirty Wrap", CVE-2026-145930) until a fixed kernel is available |
+
+## Dirty Wrap (CVE-2026-145930), December 2026
+
+A local privilege escalation in kTLS, the kernel's TLS module: any local user, for example
+a compromised web application, could become root. Disclosed on 16 December 2026 with a public
+exploit; openSUSE Leap 16.1 was confirmed vulnerable and no fixed kernel was available yet.
+
+Mitigation on this server:
+
+~~~
+echo "install tls /bin/false" | sudo tee /etc/modprobe.d/dirtywrap.conf
+sudo modprobe -r tls                       # failed: module still in use
+sudo ss -tinp | grep -B1 tcp-ulp-tls       # nginx (OpenSSL) attached it to every HTTPS connection
+# -> ssl_conf_command Options -KTLS (nginx/conf.d/15-no-ktls.conf), nginx restart
+sudo modprobe -r tls
+lsmod | grep -w tls || echo "tls not loaded"
+sudo modprobe tls; echo "exit $?"          # must fail (exit 1)
+~~~
+
+Once `os-update` has installed the fixed kernel and `rebootmgr` has rebooted into it
+(`uname -r`), the modprobe file is removed. The nginx setting stays: kernel TLS isn't needed.
