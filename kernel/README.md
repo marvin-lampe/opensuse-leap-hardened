@@ -8,7 +8,9 @@
 
 A local privilege escalation in kTLS, the kernel's TLS module: any local user, for example
 a compromised web application, could become root. Disclosed on 16 December 2026 with a public
-exploit; openSUSE Leap 16.1 was confirmed vulnerable and no fixed kernel was available yet.
+exploit. SUSE lists its 16.x kernels, openSUSE Leap 16.1 included, as affected
+([SUSE CVE page](https://www.suse.com/security/cve/CVE-2026-145930.html)); no fixed kernel was
+available yet.
 
 Mitigation on this server:
 
@@ -24,3 +26,10 @@ sudo modprobe tls; echo "exit $?"          # must fail (exit 1)
 
 Once `os-update` has installed the fixed kernel and `rebootmgr` has rebooted into it
 (`uname -r`), the modprobe file is removed. The nginx setting stays: kernel TLS isn't needed.
+
+How to tell the fix has arrived:
+
+~~~
+zypper lp --cve=CVE-2026-145930                                     # patch listed as needed / applied
+rpm -qf /boot/vmlinuz-$(uname -r) --changelog | grep -m1 CVE-2026-145930   # running kernel mentions the CVE
+~~~
