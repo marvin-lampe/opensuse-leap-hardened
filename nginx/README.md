@@ -3,6 +3,7 @@
 | File | Purpose |
 |---|---|
 | `conf.d/05-anon-log.conf` | access log with shortened IPs (privacy) |
+| `conf.d/15-no-ktls.conf` | no kernel TLS (keeps the `tls` module unloaded) |
 | `conf.d/20-charset.conf` | UTF-8 for static files |
 | `conf.d/30-ai-bots.conf` + `snippets/block-ai-bots.conf` | 403 for known AI crawlers |
 | `conf.d/40-html-nocache.conf` | HTML is revalidated on every visit |
