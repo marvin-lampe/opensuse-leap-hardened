@@ -38,7 +38,8 @@ After the first boot, once SSH works (cloud-init done), on the libvirt host:
 
 ```
 virsh net-update default add ip-dhcp-host "<host mac='…' name='node1' ip='…'/>" --live --config   # per VM, keeps addresses stable
-virsh snapshot-create-as node1 fresh       # clean state for every full test; virsh snapshot-revert node1 fresh
+virsh shutdown node1 && virsh snapshot-create-as node1 fresh   # while shut off: a revert then boots with the host's clock
+virsh snapshot-revert node1 fresh && virsh start node1        # clean state for every full test
 ```
 
 Control node setup on `ctrl`:

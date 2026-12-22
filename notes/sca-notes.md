@@ -263,3 +263,4 @@ ansible-playbook playbooks/site.yml                 # run twice: the second run 
 - **Secrets in a role:** a value like a push topic URL is written with `no_log: true` and `diff: false`; without `diff: false`, `--diff` prints the file content in plain text. The value itself comes from ansible-vault.
 - **Idempotent marker files:** `file: state=touch` changes the timestamps on every run (never `changed=0`) unless `access_time: preserve` and `modification_time: preserve` are set.
 - **Moving files into a role:** `git mv` keeps their history; the old directories point to the role instead of keeping a second copy that drifts.
+- **Snapshots of a running VM restore its clock:** a revert brings back the RAM state, so the guest's time jumps back to the moment of the snapshot (here 32 minutes) and chrony only slews it slowly. Take test snapshots while the VM is shut off; the revert then boots with the host's clock.
