@@ -1,6 +1,8 @@
+---
 - name: Baseline for all hosts
   hosts: all
   become: true
   roles:
     - base
     - suse.linux_system_roles.firewall
+    - suse.linux_system_roles.selinux

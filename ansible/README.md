@@ -3,7 +3,7 @@
 The server setup from this repository as code: roles for openSUSE Leap 16 / SLES 16,
 tested on a fresh VM before they touch production.
 
-**Status:** `base` role and firewall (`suse.linux_system_roles.firewall`) done. Next: SELinux via the same collection,
+**Status:** `base` role, firewall and SELinux (`suse.linux_system_roles`) done. Next:
 an own role for sshd hardening (the SUSE collection only ships the SSH *client* role),
 then own roles for notifications, backup and monitoring.
 
@@ -17,7 +17,7 @@ inventories/lab/               # public lab inventory (libvirt default network)
 inventories/prod.example/      # structure of a real inventory, example values only
 inventories/prod/              # real hosts – not in the repository (.gitignore)
 lab/                           # cloud-init seed examples + VM creation script
-playbooks/site.yml             # base, then suse.linux_system_roles.firewall
+playbooks/site.yml             # base, then suse.linux_system_roles.firewall and .selinux
 roles/base/                    # zypper policy, packages, time, os-update + rebootmgr
 ```
 
@@ -32,6 +32,13 @@ provisioned with cloud-init from a NoCloud seed ISO (`lab/create-vms.sh`):
 
 Ansible connects as a dedicated `ansible` user with its own key and sudo;
 host keys are verified, not ignored.
+
+After the first boot, once SSH works (cloud-init done), on the libvirt host:
+
+```
+virsh net-update default add ip-dhcp-host "<host mac='…' name='node1' ip='…'/>" --live --config   # per VM, keeps addresses stable
+virsh snapshot-create-as node1 fresh       # clean state for every full test; virsh snapshot-revert node1 fresh
+```
 
 Gotcha: if Docker runs on the libvirt host, it sets the iptables FORWARD policy to
 DROP and the VMs get DHCP but no internet. Allow `virbr0` in the `DOCKER-USER` chain.

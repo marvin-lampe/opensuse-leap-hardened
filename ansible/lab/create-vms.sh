@@ -6,6 +6,7 @@ set -euo pipefail
 img=$1
 d=/var/lib/libvirt/images
 here=$(cd "$(dirname "$0")" && pwd)
+[ -e "$d/leap161-base.qcow2" ] && { echo "leap161-base.qcow2 exists: remove the lab VMs and the base image first" >&2; exit 1; }
 cp "$img" "$d/leap161-base.qcow2"
 for vm in ctrl node1; do
   seed=$(mktemp -d)
