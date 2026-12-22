@@ -1,6 +1,6 @@
 ---
 base_timezone: Europe/Berlin
-base_reboot_window_start: "*-*-* 04:00:00"
+base_reboot_window_start: "*-*-* 03:40:00"   # see systemd/README.md: after the backup
 base_reboot_window_duration: "00:45"
 vps_tunnel_interface: wg0
 vps_tunnel_peer: 10.10.10.2
@@ -22,7 +22,7 @@ borg_client_ssh_key: /root/.ssh/borg_home
 borg_client_server_host_key: "ssh-ed25519 AAAA...home-server-host-key"
 borg_client_passphrase: "{{ vault_borg_client_passphrase | default('') }}"
 borg_client_mariadb_dump: true
-borg_client_on_calendar: "*-*-* 04:00"
+borg_client_on_calendar: "*-*-* 03:10"   # + up to 15 min delay, must finish before the reboot window
 borg_server_authorized_keys:
   - key: "ssh-ed25519 AAAA...home-server-client-key borg@home"
     from: 10.10.10.2

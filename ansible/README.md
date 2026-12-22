@@ -3,7 +3,7 @@
 The server setup from this repository as code: roles for openSUSE Leap 16 / SLES 16,
 tested on a fresh VM before they touch production.
 
-**Status:** `base`, firewall and SELinux (`suse.linux_system_roles`) and the own roles `sshd_hardening` (the SUSE collection only ships the SSH *client* role) `notifications`, `borg_server` and `borg_client` (with a restore test) are done. Next: monitoring.
+**Status:** `base`, firewall and SELinux (`suse.linux_system_roles`) and the own roles `sshd_hardening` (the SUSE collection only ships the SSH *client* role), `notifications`, `borg_server` and `borg_client` (with a restore smoke test) are done. Next: monitoring.
 
 ## Layout
 
@@ -79,7 +79,7 @@ DROP and the VMs get DHCP but no internet. Allow `virbr0` in the `DOCKER-USER` c
 ansible-lint
 ansible-playbook playbooks/site.yml                # applies the changes
 ansible-playbook playbooks/site.yml                # must report changed=0
-ansible-playbook playbooks/restore-test.yml        # back up, restore, compare on both VMs
+ansible-playbook playbooks/restore-test.yml        # smoke test: back up, extract two /etc paths, compare
 ```
 
 Check mode (`ansible-playbook playbooks/site.yml --check --diff`) is for hosts that are already configured, for example production before a change: it shows exactly what a run would change. On a fresh VM it stops in the vendor firewall role, which needs the firewalld tools that check mode does not install. The own roles ignore the matching errors (units of packages not installed yet), but only in check mode.

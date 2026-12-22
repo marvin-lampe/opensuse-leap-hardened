@@ -15,4 +15,11 @@ in production the role only runs a read-only `borg info` and warns if it fails.
 With `borg_client_server_inventory_host` (lab) the server is managed by the
 same run: the role reads its host key and adds the client key there.
 
-Restore test: `ansible-playbook playbooks/restore-test.yml`.
+Restore smoke test: `ansible-playbook playbooks/restore-test.yml` runs a backup, extracts
+two small paths from `/etc` and compares them with the live files. It proves that
+the backup, repository access, passphrase and extraction work. It does not cover
+the database dump or application data: that is the job of a full restore drill.
+
+With `repokey` encryption the key is stored in the repository. Keep the output of
+`borg key export` and the passphrase in a second place (password manager):
+without them a damaged repository cannot be decrypted.

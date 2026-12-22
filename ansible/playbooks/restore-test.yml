@@ -1,5 +1,5 @@
 ---
-- name: Restore test - back up now, extract the newest archive, compare with the live files
+- name: Restore smoke test - back up now, extract two small paths, compare with the live files
   hosts: vps:homeserver
   become: true
   vars:

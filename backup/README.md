@@ -12,7 +12,7 @@ configuration back to vps the same way. Both directions use the same pattern:
 3. **Encrypted repository** (`borg init --encryption=repokey-blake2`), passphrase
    and exported key stored in a password manager. Without the passphrase the
    backup is worthless.
-4. **Script + timer**: now the Ansible roles [`borg_client`](../ansible/roles/borg_client/) (sending side) and [`borg_server`](../ansible/roles/borg_server/) (receiving side), with an automated restore test (`ansible/playbooks/restore-test.yml`).
+4. **Script + timer**: now the Ansible roles [`borg_client`](../ansible/roles/borg_client/) (sending side) and [`borg_server`](../ansible/roles/borg_server/) (receiving side), with an automated restore smoke test (`ansible/playbooks/restore-test.yml`).
 
 Details that mattered:
 
