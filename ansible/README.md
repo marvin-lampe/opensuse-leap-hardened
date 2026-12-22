@@ -18,6 +18,7 @@ inventories/prod.example/      # structure of a real inventory, example values o
 inventories/prod/              # real hosts – not in the repository (.gitignore)
 lab/                           # cloud-init seed examples + VM creation script
 playbooks/site.yml             # base, then suse.linux_system_roles.firewall and .selinux
+playbooks/group_vars/vps.yml   # firewall rules and SELinux booleans shared by every inventory
 roles/base/                    # zypper policy, packages, time, os-update + rebootmgr
 ```
 

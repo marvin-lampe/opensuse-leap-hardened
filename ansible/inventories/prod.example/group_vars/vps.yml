@@ -2,34 +2,5 @@
 base_timezone: Europe/Berlin
 base_reboot_window_start: "*-*-* 04:00:00"
 base_reboot_window_duration: "00:45"
-
-# suse.linux_system_roles.firewall – explicit rules, no "previous: replaced"
-# (a reset would briefly reject new connections on a production web server)
-firewall:
-  - service: [http, https, ssh]
-    zone: public
-    state: enabled
-  - port: 51820/udp
-    zone: public
-    state: enabled
-  - service: [cockpit, dhcpv6-client]
-    zone: public
-    state: disabled
-  - interface: wg0
-    zone: drop
-    state: enabled
-  - rich_rule: 'rule family="ipv4" source address="10.10.10.2/32" service name="ssh" accept'
-    zone: drop
-    state: enabled
-
-# suse.linux_system_roles.selinux – additive (no *_purge): changes made by packages stay.
-# File contexts are set later by the roles that create the paths (nextcloud, borg_server).
-selinux_state: enforcing
-selinux_policy: targeted
-selinux_booleans:
-  - name: httpd_can_network_connect
-    state: true
-    persistent: true
-  - name: httpd_can_network_connect_db
-    state: true
-    persistent: true
+vps_tunnel_interface: wg0
+vps_tunnel_peer: 10.10.10.2
