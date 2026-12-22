@@ -1,0 +1,81 @@
+---
+- name: Ensure zypp drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/zypp/zypp.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: base_zypp_only_requires | bool
+
+- name: Install only hard dependencies by default
+  ansible.builtin.copy:
+    dest: /etc/zypp/zypp.conf.d/10-only-requires.conf
+    content: |
+      [main]
+      solver.onlyRequires = true
+    owner: root
+    group: root
+    mode: "0644"
+  when: base_zypp_only_requires | bool
+
+- name: Install base packages
+  community.general.zypper:
+    name: "{{ base_packages + base_admin_tools }}"
+    state: present
+
+- name: Set timezone
+  community.general.timezone:
+    name: "{{ base_timezone }}"
+
+- name: Ensure rebootmgr drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/rebootmgr/rebootmgr.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure rebootmgr strategy
+  ansible.builtin.copy:
+    dest: /etc/rebootmgr/rebootmgr.conf.d/50-strategy.conf
+    content: |
+      [rebootmgr]
+      strategy={{ base_reboot_strategy }}
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart rebootmgr
+
+- name: Configure rebootmgr maintenance window
+  ansible.builtin.copy:
+    dest: /etc/rebootmgr/rebootmgr.conf.d/50-maintenance-window.conf
+    content: |
+      [rebootmgr]
+      window-start={{ base_reboot_window_start }}
+      window-duration={{ base_reboot_window_duration }}
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart rebootmgr
+
+- name: Enable and start base units
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: "{{ base_enabled_units }}"
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Enable and start snapper timers (Btrfs root only)
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: "{{ base_snapper_units }}"
+  ignore_errors: "{{ ansible_check_mode }}"
+  when: >-
+    ansible_facts.mounts
+    | selectattr('mount', 'equalto', '/')
+    | selectattr('fstype', 'equalto', 'btrfs')
+    | list | length > 0

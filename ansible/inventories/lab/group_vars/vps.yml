@@ -1,0 +1,5 @@
+---
+base_timezone: Europe/Berlin
+base_admin_tools:
+  - neovim
+  - btop

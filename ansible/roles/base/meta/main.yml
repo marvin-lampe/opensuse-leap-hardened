@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  author: marvin-lampe
+  description: Baseline for openSUSE Leap 16 / SLES 16 (zypper policy, packages, time, automatic updates and reboots)
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: opensuse
+      versions:
+        - all
+    - name: SLES
+      versions:
+        - all
+dependencies: []

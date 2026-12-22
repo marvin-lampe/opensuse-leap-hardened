@@ -1,0 +1,4 @@
+inventories/prod/
+*.vault.yml
+.vault-pass*
+lab/seed/*.yaml

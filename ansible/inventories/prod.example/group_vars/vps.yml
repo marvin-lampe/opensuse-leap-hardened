@@ -1,0 +1,4 @@
+---
+base_timezone: Europe/Berlin
+base_reboot_window_start: "*-*-* 04:00:00"
+base_reboot_window_duration: "00:45"

@@ -1,0 +1,33 @@
+---
+# Neutral defaults. Site-specific values belong in the inventory.
+base_timezone: UTC
+
+base_packages:
+  - os-update
+  - rebootmgr
+  - chrony
+  - vim
+  - git
+  - htop
+
+# Optional extra tools for interactive admin work
+base_admin_tools: []
+
+# zypper installs only hard dependencies (no recommends)
+base_zypp_only_requires: true
+
+base_enabled_units:
+  - os-update.timer
+  - rebootmgr.service
+  - fstrim.timer
+  - chronyd.service
+
+# Only enabled when / is Btrfs (cloud images often use XFS)
+base_snapper_units:
+  - snapper-timeline.timer
+  - snapper-cleanup.timer
+
+# rebootmgr: start is a systemd calendar expression, duration is hh:mm
+base_reboot_strategy: maint-window
+base_reboot_window_start: "*-*-* 03:30:00"
+base_reboot_window_duration: "01:00"

@@ -1,0 +1,9 @@
+---
+# Documents the collections the playbooks use. On openSUSE Leap 16 / SLES 16 they
+# ship with the distribution's `ansible` and `ansible-linux-system-roles` packages.
+# Do not run `ansible-galaxy collection install -r` on the Leap control node:
+# Galaxy versions would override the packaged ones.
+collections:
+  - name: ansible.posix
+  - name: community.general
+  - name: suse.linux_system_roles
