@@ -1,0 +1,5 @@
+---
+# Internal: name of the backup server in known_hosts ("[host]:port" unless port 22)
+borg_client_known_hosts_name: >-
+  {{ borg_client_server_address if borg_client_server_port | int == 22
+     else '[' ~ borg_client_server_address ~ ']:' ~ borg_client_server_port }}

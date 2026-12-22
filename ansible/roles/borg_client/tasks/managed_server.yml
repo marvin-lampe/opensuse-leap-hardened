@@ -1,0 +1,27 @@
+---
+# Lab only: the backup server is in the same inventory and run.
+# Kept in an included file: delegate_to is evaluated before "when", so these tasks
+# must not even be loaded when borg_client_server_inventory_host is empty.
+- name: Read the backup server's host key
+  ansible.builtin.slurp:
+    src: /etc/ssh/ssh_host_ed25519_key.pub
+  delegate_to: "{{ borg_client_server_inventory_host }}"
+  register: borg_client_server_hostkey_file
+
+- name: Trust the backup server's host key
+  ansible.builtin.known_hosts:
+    path: /root/.ssh/known_hosts
+    name: "{{ borg_client_known_hosts_name }}"
+    key: >-
+      {{ borg_client_known_hosts_name }}
+      {{ (borg_client_server_hostkey_file.content | b64decode).split()[0:2] | join(' ') }}
+
+- name: Authorize this client on the backup server
+  ansible.posix.authorized_key:
+    user: "{{ borg_client_server_user }}"
+    key: "{{ borg_client_keypair.public_key }}"
+    key_options: >-
+      command="/usr/bin/borg serve --append-only --restrict-to-path {{ borg_client_repo_path }}",restrict,from="{{ ansible_facts.default_ipv4.address }}"
+    exclusive: false
+    manage_dir: false
+  delegate_to: "{{ borg_client_server_inventory_host }}"

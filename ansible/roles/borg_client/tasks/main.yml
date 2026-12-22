@@ -60,37 +60,18 @@
           IdentityFile {{ borg_client_ssh_key }}
           IdentitiesOnly yes
 
-- name: Read the backup server's host key (lab, server managed here)
-  ansible.builtin.slurp:
-    src: /etc/ssh/ssh_host_ed25519_key.pub
-  delegate_to: "{{ borg_client_server_inventory_host }}"
-  register: borg_client_server_hostkey_file
+- name: Exchange keys with a backup server managed in the same run (lab)
+  ansible.builtin.include_tasks: managed_server.yml
   when: borg_client_server_inventory_host | length > 0
 
-- name: Trust the backup server's host key
+- name: Trust the backup server's host key (server not managed here)
   ansible.builtin.known_hosts:
     path: /root/.ssh/known_hosts
     name: "{{ borg_client_known_hosts_name }}"
-    key: "{{ borg_client_known_hosts_name }} {{ borg_client_server_key_line }}"
-  vars:
-    borg_client_known_hosts_name: >-
-      {{ borg_client_server_address if borg_client_server_port | int == 22
-         else '[' ~ borg_client_server_address ~ ']:' ~ borg_client_server_port }}
-    borg_client_server_key_line: >-
-      {{ (borg_client_server_hostkey_file.content | b64decode).split()[0:2] | join(' ')
-         if borg_client_server_inventory_host | length > 0 else borg_client_server_host_key }}
-  when: borg_client_server_inventory_host | length > 0 or borg_client_server_host_key | length > 0
-
-- name: Authorize this client on the backup server (lab, server managed here)
-  ansible.posix.authorized_key:
-    user: "{{ borg_client_server_user }}"
-    key: "{{ borg_client_keypair.public_key }}"
-    key_options: >-
-      command="/usr/bin/borg serve --append-only --restrict-to-path {{ borg_client_repo_path }}",restrict,from="{{ ansible_facts.default_ipv4.address }}"
-    exclusive: false
-    manage_dir: false
-  delegate_to: "{{ borg_client_server_inventory_host }}"
-  when: borg_client_server_inventory_host | length > 0
+    key: "{{ borg_client_known_hosts_name }} {{ borg_client_server_host_key }}"
+  when:
+    - borg_client_server_inventory_host | length == 0
+    - borg_client_server_host_key | length > 0
 
 - name: Check the repository (read-only)
   ansible.builtin.command:
