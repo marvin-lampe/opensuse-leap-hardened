@@ -3,9 +3,9 @@
 The server setup from this repository as code: roles for openSUSE Leap 16 / SLES 16,
 tested on a fresh VM before they touch production.
 
-**Status:** `base` role done. Next: firewall and SELinux via `suse.linux_system_roles`,
+**Status:** `base` role and firewall (`suse.linux_system_roles.firewall`) done. Next: SELinux via the same collection,
 an own role for sshd hardening (the SUSE collection only ships the SSH *client* role),
-then own roles for sshguard, backup and monitoring.
+then own roles for notifications, backup and monitoring.
 
 ## Layout
 
@@ -17,7 +17,7 @@ inventories/lab/               # public lab inventory (libvirt default network)
 inventories/prod.example/      # structure of a real inventory, example values only
 inventories/prod/              # real hosts – not in the repository (.gitignore)
 lab/                           # cloud-init seed examples + VM creation script
-playbooks/site.yml
+playbooks/site.yml             # base, then suse.linux_system_roles.firewall
 roles/base/                    # zypper policy, packages, time, os-update + rebootmgr
 ```
 
