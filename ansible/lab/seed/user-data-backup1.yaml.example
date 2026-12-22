@@ -1,0 +1,8 @@
+#cloud-config
+hostname: backup1
+users:
+  - name: ansible
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAA...replace-with-your-public-key

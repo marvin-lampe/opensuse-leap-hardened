@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  author: marvin-lampe
+  description: Receiving side of an append-only borg backup (restricted user, forced borg serve, SELinux labels)
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: opensuse
+      versions:
+        - all
+    - name: SLES
+      versions:
+        - all
+dependencies: []

@@ -3,3 +3,4 @@
 #   ansible-vault encrypt --vault-id prod@prompt vault.yml
 # vault.yml is in .gitignore; only this example with placeholders is published.
 vault_notifications_ntfy_url: https://ntfy.example.org/replace-with-your-topic
+vault_borg_client_passphrase: replace-with-the-repository-passphrase

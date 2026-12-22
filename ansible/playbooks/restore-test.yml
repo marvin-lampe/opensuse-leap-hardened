@@ -1,0 +1,56 @@
+---
+- name: Restore test - back up now, extract the newest archive, compare with the live files
+  hosts: vps:homeserver
+  become: true
+  vars:
+    restore_test_paths:
+      - etc/hostname
+      - etc/ssh/sshd_config.d
+  tasks:
+    - name: Run a backup now (oneshot unit, waits until it is finished)
+      ansible.builtin.systemd_service:
+        name: borg-backup.service
+        state: started
+
+    - name: Find the newest archive (same repository and passphrase as the nightly job)
+      ansible.builtin.shell: |
+        eval "$(grep '^export BORG_' /usr/local/sbin/borg-backup)"
+        borg list --last 1 --short
+      register: restore_test_archive
+      changed_when: false
+
+    - name: Extract, compare and clean up
+      block:
+        - name: Create a private scratch directory
+          ansible.builtin.tempfile:
+            state: directory
+            suffix: .restore
+          register: restore_test_dir
+
+        - name: Extract the test paths from the newest archive
+          ansible.builtin.shell: |
+            eval "$(grep '^export BORG_' /usr/local/sbin/borg-backup)"
+            borg extract "::{{ restore_test_archive.stdout | trim }}" {{ restore_test_paths | map('quote') | join(' ') }}
+          args:
+            chdir: "{{ restore_test_dir.path }}"
+          changed_when: false
+
+        - name: Compare the restored files with the live system
+          ansible.builtin.command:
+            argv:
+              - diff
+              - -r
+              - "{{ restore_test_dir.path }}/{{ item }}"
+              - "/{{ item }}"
+          loop: "{{ restore_test_paths }}"
+          changed_when: false
+
+        - name: Report
+          ansible.builtin.debug:
+            msg: "Restore test passed: {{ restore_test_archive.stdout | trim }} matches the live files ({{ restore_test_paths | join(', ') }})"
+      always:
+        - name: Remove the scratch directory
+          ansible.builtin.file:
+            path: "{{ restore_test_dir.path }}"
+            state: absent
+          when: restore_test_dir.path is defined

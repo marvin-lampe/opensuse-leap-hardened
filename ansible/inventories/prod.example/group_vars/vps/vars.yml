@@ -11,3 +11,18 @@ notifications_mail_to: admin@example.org
 notifications_mail_enabled: true
 notifications_push_required: true
 notifications_ntfy_url: "{{ vault_notifications_ntfy_url }}"
+
+# borg: the home server is not managed by Ansible -> its host key and client key are given here
+borg_client_ssh_alias: home-borg
+borg_client_server_address: 10.10.10.2
+borg_client_server_port: 22
+borg_client_server_user: borg-vps
+borg_client_repo_path: /srv/backup/borg-vps
+borg_client_ssh_key: /root/.ssh/borg_home
+borg_client_server_host_key: "ssh-ed25519 AAAA...home-server-host-key"
+borg_client_passphrase: "{{ vault_borg_client_passphrase | default('') }}"
+borg_client_mariadb_dump: true
+borg_client_on_calendar: "*-*-* 04:00"
+borg_server_authorized_keys:
+  - key: "ssh-ed25519 AAAA...home-server-client-key borg@home"
+    from: 10.10.10.2

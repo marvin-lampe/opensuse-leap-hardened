@@ -1,5 +1,6 @@
+# Managed by Ansible (role borg_client). Local changes are overwritten.
 [Unit]
-Description=borg backup vps -> home server
+Description=borg backup {{ inventory_hostname }} -> {{ borg_client_ssh_alias }}
 After=network-online.target
 Wants=network-online.target
 

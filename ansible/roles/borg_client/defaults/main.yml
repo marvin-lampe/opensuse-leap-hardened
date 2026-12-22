@@ -1,0 +1,40 @@
+---
+# Sending side: nightly borg backup to an append-only repository on another host.
+borg_client_ssh_alias: home-borg
+borg_client_server_address: 10.10.10.2
+borg_client_server_port: 22
+borg_client_server_user: borg-incoming
+borg_client_repo_path: /var/lib/borg-incoming/repo
+borg_client_ssh_key: /root/.ssh/borg_home
+
+# The repository passphrase is a secret: set it from ansible-vault.
+borg_client_passphrase: ""
+
+borg_client_paths:
+  - /etc
+  - /srv
+  - /home
+  - /root
+  - /usr/local
+  - /opt
+  - /var/lib
+borg_client_excludes:
+  - /home/*/.cache
+  - /root/.cache
+  - /var/lib/mysql
+  - /var/lib/borg-incoming
+borg_client_mariadb_dump: false
+borg_client_keep_daily: 3
+borg_client_keep_weekly: 4
+borg_client_keep_monthly: 3
+borg_client_on_calendar: "*-*-* 03:10"
+
+# Lab only: create the repository (borg init) if it does not exist. Never in production.
+borg_client_init_repo: false
+
+# Lab only: the backup server is managed by the same Ansible run (inventory name) ->
+# this role reads its host key and adds the client key there.
+borg_client_server_inventory_host: ""
+
+# Production, server not managed here: its host key line ("ssh-ed25519 AAAA...").
+borg_client_server_host_key: ""

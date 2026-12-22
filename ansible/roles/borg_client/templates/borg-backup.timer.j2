@@ -1,8 +1,9 @@
+# Managed by Ansible (role borg_client). Local changes are overwritten.
 [Unit]
 Description=Nightly borg backup
 
 [Timer]
-OnCalendar=*-*-* 03:10
+OnCalendar={{ borg_client_on_calendar }}
 RandomizedDelaySec=15m
 Persistent=true
 

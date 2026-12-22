@@ -8,7 +8,7 @@ d=/var/lib/libvirt/images
 here=$(cd "$(dirname "$0")" && pwd)
 [ -e "$d/leap161-base.qcow2" ] && { echo "leap161-base.qcow2 exists: remove the lab VMs and the base image first" >&2; exit 1; }
 cp "$img" "$d/leap161-base.qcow2"
-for vm in ctrl node1; do
+for vm in ctrl node1 backup1; do
   seed=$(mktemp -d)
   cp "$here/seed/user-data-$vm.yaml" "$seed/user-data"
   printf 'instance-id: %s-1\nlocal-hostname: %s\n' "$vm" "$vm" > "$seed/meta-data"

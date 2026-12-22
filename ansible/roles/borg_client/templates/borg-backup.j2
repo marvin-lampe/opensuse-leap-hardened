@@ -1,0 +1,31 @@
+#!/bin/bash
+# Managed by Ansible (role borg_client). Local changes are overwritten.
+# borg-backup: nightly backup to an append-only repository on another host.
+set -euo pipefail
+umask 077                                   # dump + temp files root-only
+export BORG_REPO=ssh://{{ borg_client_ssh_alias }}{{ borg_client_repo_path }}
+export BORG_PASSCOMMAND="cat /root/.config/borg/passphrase"
+{% if borg_client_mariadb_dump | bool %}
+
+# consistent MariaDB copy (InnoDB snapshot, no table locks); set -e aborts the backup if the dump fails
+install -d -m 700 /root/db-dump
+mariadb-dump --single-transaction --quick --routines --events --all-databases > /root/db-dump/all.sql.tmp
+mv /root/db-dump/all.sql.tmp /root/db-dump/all.sql
+{% endif %}
+
+# raw /var/lib/mysql files copied while MariaDB runs are not consistent -> excluded, the dump replaces them
+# incoming backups from the other host are not sent back to it
+# exit code 1 = warning (e.g. a file changed while it was read) -> still a successful backup
+rc=0
+borg create --stats --compression zstd,6 --exclude-caches \
+{% for path in borg_client_excludes %}
+    --exclude '{{ path }}' \
+{% endfor %}
+    ::'{hostname}-{now:%Y-%m-%d_%H:%M}' \
+    {{ borg_client_paths | join(' ') }} || rc=$?
+[ "$rc" -le 1 ] || exit "$rc"
+
+rc=0
+borg prune --list --glob-archives '{hostname}-*' \
+    --keep-daily {{ borg_client_keep_daily }} --keep-weekly {{ borg_client_keep_weekly }} --keep-monthly {{ borg_client_keep_monthly }} || rc=$?
+[ "$rc" -le 1 ] || exit "$rc"

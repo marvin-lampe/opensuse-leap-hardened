@@ -3,7 +3,7 @@
 The server setup from this repository as code: roles for openSUSE Leap 16 / SLES 16,
 tested on a fresh VM before they touch production.
 
-**Status:** `base`, firewall and SELinux (`suse.linux_system_roles`) and the own roles `sshd_hardening` (the SUSE collection only ships the SSH *client* role) and `notifications` are done. Next: own roles for backup and monitoring.
+**Status:** `base`, firewall and SELinux (`suse.linux_system_roles`) and the own roles `sshd_hardening` (the SUSE collection only ships the SSH *client* role) `notifications`, `borg_server` and `borg_client` (with a restore test) are done. Next: monitoring.
 
 ## Layout
 
@@ -20,6 +20,9 @@ playbooks/group_vars/vps.yml   # firewall rules and SELinux booleans shared by e
 roles/base/                    # zypper policy, packages, time, os-update + rebootmgr
 roles/sshd_hardening/          # sshd drop-in, validated before sshd is reloaded
 roles/notifications/           # failure alerts: OnFailure drop-ins, alert and notify scripts
+roles/borg_server/             # receiving side: restricted user, forced append-only borg serve
+roles/borg_client/             # nightly backup: script, sandboxed units, key generated on the client
+playbooks/restore-test.yml     # back up, extract the newest archive, compare with the live files
 ```
 
 ## Lab
@@ -30,6 +33,7 @@ provisioned with cloud-init from a NoCloud seed ISO (`lab/create-vms.sh`):
 - `ctrl` – control node: `ansible`, `ansible-lint` and `ansible-linux-system-roles`
   from the Leap 16.1 repositories
 - `node1` – target, reset to a snapshot taken right after cloud-init before every full test
+- `backup1` – second target, plays the home server: backups run in both directions between `node1` and `backup1`
 
 Ansible connects as a dedicated `ansible` user with its own key and sudo;
 host keys are verified, not ignored.
@@ -42,16 +46,28 @@ virsh shutdown node1 && virsh snapshot-create-as node1 fresh   # while shut off:
 virsh snapshot-revert node1 fresh && virsh start node1        # clean state for every full test
 ```
 
+Do the same for `backup1`. Reset both VMs before a full test: the backup roles need both ends.
+
 Control node setup on `ctrl`:
 
 ```
 sudo zypper in ansible ansible-lint ansible-linux-system-roles git
 # put the lab key at ~/.ssh/ansible_lab, then for every target:
 k=$(mktemp)                        # private temp file (0600), not a fixed name in /tmp
-ssh-keyscan -t ed25519 node1 > "$k"
+ssh-keyscan -t ed25519 node1 > "$k"            # then the same for backup1
 ssh-keygen -lf "$k"                # compare with the fingerprint seen on the libvirt host's console or first login
 cat "$k" >> ~/.ssh/known_hosts && rm "$k"
 cd <clone>/ansible && ansible all -m ping
+```
+
+Lab secrets (the borg repository passphrase) live in `inventories/lab/group_vars/all/vault.yml`,
+encrypted with a lab-only vault id. The password file stays outside the repository:
+
+```
+(umask 077; openssl rand -base64 32 > ~/.vault-pass-lab)
+echo "export ANSIBLE_VAULT_IDENTITY_LIST=lab@$HOME/.vault-pass-lab" >> ~/.bashrc && . ~/.bashrc
+cd inventories/lab/group_vars/all && cp vault.yml.example vault.yml && vi vault.yml
+ansible-vault encrypt --encrypt-vault-id lab vault.yml
 ```
 
 Gotcha: if Docker runs on the libvirt host, it sets the iptables FORWARD policy to
@@ -63,6 +79,7 @@ DROP and the VMs get DHCP but no internet. Allow `virbr0` in the `DOCKER-USER` c
 ansible-lint
 ansible-playbook playbooks/site.yml                # applies the changes
 ansible-playbook playbooks/site.yml                # must report changed=0
+ansible-playbook playbooks/restore-test.yml        # back up, restore, compare on both VMs
 ```
 
 Check mode (`ansible-playbook playbooks/site.yml --check --diff`) is for hosts that are already configured, for example production before a change: it shows exactly what a run would change. On a fresh VM it stops in the vendor firewall role, which needs the firewalld tools that check mode does not install. The own roles ignore the matching errors (units of packages not installed yet), but only in check mode.

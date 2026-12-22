@@ -1,0 +1,49 @@
+---
+- name: Install borg
+  community.general.zypper:
+    name: borgbackup
+    state: present
+
+- name: Create the borg system user (a shell is needed for the forced command)
+  ansible.builtin.user:
+    name: "{{ borg_server_user }}"
+    system: true
+    shell: /bin/sh
+    home: "{{ borg_server_home }}"
+    create_home: false
+
+- name: Create home, .ssh and repository directory
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ borg_server_user }}"
+    group: "{{ borg_server_user }}"
+    mode: "0700"
+  loop:
+    - "{{ borg_server_home }}"
+    - "{{ borg_server_home }}/.ssh"
+    - "{{ borg_server_repo_path }}"
+
+- name: Label .ssh outside /home as ssh_home_t (otherwise sshd ignores authorized_keys)
+  ansible.builtin.include_role:
+    name: suse.linux_system_roles.selinux
+  vars:
+    selinux_fcontexts:
+      - target: "{{ borg_server_home }}/\\.ssh(/.*)?"
+        setype: ssh_home_t
+        ftype: a
+        state: present
+    selinux_restore_dirs:
+      - "{{ borg_server_home }}/.ssh"
+
+- name: Allow listed clients, restricted to append-only borg serve
+  ansible.posix.authorized_key:
+    user: "{{ borg_server_user }}"
+    key: "{{ item.key }}"
+    key_options: >-
+      command="/usr/bin/borg serve --append-only --restrict-to-path {{ borg_server_repo_path }}",restrict,from="{{ item.from }}"
+    exclusive: false
+    manage_dir: false
+  loop: "{{ borg_server_authorized_keys }}"
+  loop_control:
+    label: "{{ item.from }}"

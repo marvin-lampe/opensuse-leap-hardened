@@ -1,0 +1,172 @@
+---
+- name: Refuse to run without a repository passphrase
+  ansible.builtin.assert:
+    that:
+      - borg_client_passphrase | length > 0
+    fail_msg: borg_client_passphrase is empty. Set it from the vault.
+    quiet: true
+
+- name: Install borg
+  community.general.zypper:
+    name: borgbackup
+    state: present
+
+- name: Create root-only directories (ReadWritePaths= fails the unit if one is missing)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - /root/.ssh
+    - /root/.config/borg
+    - /root/.cache/borg
+    - /root/db-dump
+
+- name: Store the repository passphrase
+  ansible.builtin.copy:
+    content: "{{ borg_client_passphrase }}\n"
+    dest: /root/.config/borg/passphrase
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  diff: false
+
+- name: Generate the client's SSH key (the private key never leaves this host)
+  community.crypto.openssh_keypair:
+    path: "{{ borg_client_ssh_key }}"
+    type: ed25519
+    regenerate: never
+    owner: root
+    group: root
+    mode: "0600"
+  register: borg_client_keypair
+
+- name: SSH client entry for the backup host
+  ansible.builtin.blockinfile:
+    path: /root/.ssh/config
+    create: true
+    owner: root
+    group: root
+    mode: "0600"
+    marker: "# {mark} borg_client (Ansible managed)"
+    block: |
+      Host {{ borg_client_ssh_alias }}
+          HostName {{ borg_client_server_address }}
+          Port {{ borg_client_server_port }}
+          User {{ borg_client_server_user }}
+          IdentityFile {{ borg_client_ssh_key }}
+          IdentitiesOnly yes
+
+- name: Read the backup server's host key (lab, server managed here)
+  ansible.builtin.slurp:
+    src: /etc/ssh/ssh_host_ed25519_key.pub
+  delegate_to: "{{ borg_client_server_inventory_host }}"
+  register: borg_client_server_hostkey_file
+  when: borg_client_server_inventory_host | length > 0
+
+- name: Trust the backup server's host key
+  ansible.builtin.known_hosts:
+    path: /root/.ssh/known_hosts
+    name: "{{ borg_client_known_hosts_name }}"
+    key: "{{ borg_client_known_hosts_name }} {{ borg_client_server_key_line }}"
+  vars:
+    borg_client_known_hosts_name: >-
+      {{ borg_client_server_address if borg_client_server_port | int == 22
+         else '[' ~ borg_client_server_address ~ ']:' ~ borg_client_server_port }}
+    borg_client_server_key_line: >-
+      {{ (borg_client_server_hostkey_file.content | b64decode).split()[0:2] | join(' ')
+         if borg_client_server_inventory_host | length > 0 else borg_client_server_host_key }}
+  when: borg_client_server_inventory_host | length > 0 or borg_client_server_host_key | length > 0
+
+- name: Authorize this client on the backup server (lab, server managed here)
+  ansible.posix.authorized_key:
+    user: "{{ borg_client_server_user }}"
+    key: "{{ borg_client_keypair.public_key }}"
+    key_options: >-
+      command="/usr/bin/borg serve --append-only --restrict-to-path {{ borg_client_repo_path }}",restrict,from="{{ ansible_facts.default_ipv4.address }}"
+    exclusive: false
+    manage_dir: false
+  delegate_to: "{{ borg_client_server_inventory_host }}"
+  when: borg_client_server_inventory_host | length > 0
+
+- name: Check the repository (read-only)
+  ansible.builtin.command:
+    argv:
+      - borg
+      - info
+      - "ssh://{{ borg_client_ssh_alias }}{{ borg_client_repo_path }}"
+  environment:
+    BORG_PASSCOMMAND: cat /root/.config/borg/passphrase
+  register: borg_client_repo_info
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Create the repository (lab only, never in production)
+  ansible.builtin.command:
+    argv:
+      - borg
+      - init
+      - --encryption=repokey-blake2
+      - "ssh://{{ borg_client_ssh_alias }}{{ borg_client_repo_path }}"
+  environment:
+    BORG_PASSCOMMAND: cat /root/.config/borg/passphrase
+  changed_when: true
+  when:
+    - borg_client_init_repo | bool
+    - borg_client_repo_info.rc != 0
+
+- name: Warn when the repository is not reachable (production repositories are never created)
+  ansible.builtin.debug:
+    msg: "borg info failed: {{ borg_client_repo_info.stderr | default('') | trim }}"
+  when:
+    - not borg_client_init_repo | bool
+    - borg_client_repo_info.rc != 0
+
+- name: Install the backup script
+  ansible.builtin.template:
+    src: borg-backup.j2
+    dest: /usr/local/sbin/borg-backup
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install the backup service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - borg-backup.service
+    - borg-backup.timer
+  notify: Reload systemd for borg
+
+- name: Create the drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/borg-backup.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the sandboxing drop-in
+  ansible.builtin.copy:
+    src: 20-hardening.conf
+    dest: /etc/systemd/system/borg-backup.service.d/20-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd for borg
+
+- name: Enable the nightly timer
+  ansible.builtin.systemd_service:
+    name: borg-backup.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  ignore_errors: "{{ ansible_check_mode }}"

@@ -1,0 +1,11 @@
+---
+# Receiving side of an append-only borg backup: the sending host only gets "borg serve".
+borg_server_user: borg-incoming
+borg_server_home: "/var/lib/{{ borg_server_user }}"
+borg_server_repo_path: "{{ borg_server_home }}/repo"
+
+# Clients allowed to write into the repository when they are not managed here, e.g.
+#   - key: "ssh-ed25519 AAAA... borg@client"
+#     from: 10.10.10.2
+# Clients managed by the same Ansible run add their own key (role borg_client).
+borg_server_authorized_keys: []

@@ -1,0 +1,6 @@
+---
+# node1 plays the VPS: backs up to backup1 and receives backup1's backup
+borg_client_ssh_alias: home-borg
+borg_client_server_address: backup1
+borg_client_server_inventory_host: backup1
+borg_client_init_repo: true
