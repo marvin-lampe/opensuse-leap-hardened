@@ -16,6 +16,7 @@ Notes:
 
 - `OnFailure=notify-failure@%n.service`: `%n` expands to the full unit name; the
   double `.service.service` suffix in the instance name is correct.
+- The template unit `notify-failure@.service` and the `50-notify.conf` drop-in are deployed by the Ansible role [`notifications`](../ansible/roles/notifications/).
 - `printf` with `%%n` writes a literal `%n` when creating units from the shell.
 - Unit runtime properties (`ExecMainStartTimestamp`) reset at boot. Scripts that
   look back across a reboot read the journal instead.

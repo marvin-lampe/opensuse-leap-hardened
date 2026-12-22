@@ -7,3 +7,4 @@
     - suse.linux_system_roles.firewall
     - suse.linux_system_roles.selinux
     - sshd_hardening
+    - notifications

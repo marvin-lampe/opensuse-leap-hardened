@@ -33,3 +33,15 @@ selinux_booleans:
   - name: httpd_can_network_connect_db
     state: true
     persistent: true
+
+# notifications – units whose failure triggers an alert (drop-in 50-notify.conf).
+# Own units (nextcloud-update, morning-report) set OnFailure= in their own roles.
+notifications_on_failure_units:
+  - os-update.service
+  - borg-backup.service
+  - certbot-renew.service
+  - nginx.service
+  - php-fpm.service
+  - mariadb.service
+  - valkey@nextcloud.service
+  - nextcloud-cron.service

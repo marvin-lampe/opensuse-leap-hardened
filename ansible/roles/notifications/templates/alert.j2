@@ -1,12 +1,13 @@
 #!/bin/bash
-# vps-alert <unit>: called by notify-failure@<unit>.service when a unit fails.
+# Managed by Ansible (role notifications). Local changes are overwritten.
+# {{ notifications_prefix }}-alert <unit>: called by notify-failure@<unit>.service when a unit fails.
 # Writes a local record, pushes via ntfy, and mails once outbound mail is enabled.
 set -u
 UNIT="${1:-unknown}"
 HOST=$(hostname)
 NOW=$(date '+%F %T')
-LOG=/var/log/vps-alerts.log
-MAILTO=admin@example.org
+LOG=/var/log/{{ notifications_prefix }}-alerts.log
+MAILTO={{ notifications_mail_to }}
 BODY=$(systemctl status --no-pager --full -n 20 "$UNIT" 2>&1)
 
 # 1. local record (always)

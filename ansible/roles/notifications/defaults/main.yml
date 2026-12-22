@@ -1,0 +1,16 @@
+---
+# Scripts and log are named after this prefix:
+# /usr/local/sbin/<prefix>-notify, /usr/local/sbin/<prefix>-alert, /var/log/<prefix>-alerts.log
+notifications_prefix: vps
+notifications_mail_to: admin@example.org
+
+# Mail only once an outbound relay works (creates /etc/notify/mail-enabled).
+notifications_mail_enabled: false
+
+# The ntfy topic URL is a secret: set it from ansible-vault. Empty = no push;
+# the scripts then only log (and mail, if enabled).
+notifications_ntfy_url: ""
+
+# Units that get "OnFailure=notify-failure@%n.service" as a drop-in.
+# Own units set OnFailure= in their unit files (their roles).
+notifications_on_failure_units: []

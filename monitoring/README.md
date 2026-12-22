@@ -2,8 +2,7 @@
 
 | Script | Runs on | Purpose |
 |---|---|---|
-| `vps-alert` | vps | called via `OnFailure=notify-failure@%n.service` when a unit fails: log + ntfy (+ mail) |
-| `vps-notify` | vps | reusable sender for the jobs below |
+| `vps-alert`, `vps-notify` | vps | failure alert via `OnFailure=` and the reusable sender for the jobs below: now the Ansible role [`notifications`](../ansible/roles/notifications/) |
 | `morning-report` | vps, daily 04:45 | sends only if os-update changed packages, an unplanned reboot happened or is pending, or the backup failed |
 | `home-watch` | vps, every 2.5 min, alerts after two matching runs | checks the home server: tunnel, SSH, web service, certificate, arrival of its off-site backup |
 | `vps-watch` | home server, every 2.5 min, alerts after two matching runs | checks vps: website, Nextcloud, certificates, backup freshness, tunnel |

@@ -1,9 +1,10 @@
 #!/bin/bash
-# vps-notify <title> <body> [priority]: reusable sender -> log + ntfy push + mail (once enabled)
+# Managed by Ansible (role notifications). Local changes are overwritten.
+# {{ notifications_prefix }}-notify <title> <body> [priority]: reusable sender -> log + ntfy push + mail (once enabled)
 set -u
 TITLE="$1"; BODY="$2"; PRIO="${3:-default}"
-LOG=/var/log/vps-alerts.log
-MAILTO=admin@example.org
+LOG=/var/log/{{ notifications_prefix }}-alerts.log
+MAILTO={{ notifications_mail_to }}
 NOW=$(date '+%F %T')
 
 printf '=== %s %s\n%s\n\n' "$NOW" "$TITLE" "$BODY" >> "$LOG"

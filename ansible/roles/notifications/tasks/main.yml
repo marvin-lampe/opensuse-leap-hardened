@@ -1,0 +1,81 @@
+---
+- name: Create the notification config directory
+  ansible.builtin.file:
+    path: /etc/notify
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install the sender and the alert script
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/usr/local/sbin/{{ notifications_prefix }}-{{ item }}"
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - notify
+    - alert
+
+- name: Install the alert template unit
+  ansible.builtin.template:
+    src: notify-failure@.service.j2
+    dest: /etc/systemd/system/notify-failure@.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Store the ntfy topic URL
+  ansible.builtin.copy:
+    content: "{{ notifications_ntfy_url }}\n"
+    dest: /etc/notify/ntfy-url
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  diff: false
+  when: notifications_ntfy_url | length > 0
+
+- name: Remove the ntfy topic URL when none is set
+  ansible.builtin.file:
+    path: /etc/notify/ntfy-url
+    state: absent
+  when: notifications_ntfy_url | length == 0
+
+- name: Switch mail alerts on
+  ansible.builtin.file:
+    path: /etc/notify/mail-enabled
+    state: touch
+    owner: root
+    group: root
+    mode: "0644"
+    access_time: preserve
+    modification_time: preserve
+  when: notifications_mail_enabled | bool
+
+- name: Switch mail alerts off
+  ansible.builtin.file:
+    path: /etc/notify/mail-enabled
+    state: absent
+  when: not notifications_mail_enabled | bool
+
+- name: Create drop-in directories for OnFailure alerts
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ notifications_on_failure_units }}"
+
+- name: Add the OnFailure alert drop-ins
+  ansible.builtin.copy:
+    src: 50-notify.conf
+    dest: "/etc/systemd/system/{{ item }}.d/50-notify.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ notifications_on_failure_units }}"
+  notify: Reload systemd
