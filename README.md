@@ -69,6 +69,13 @@ and known AI crawlers are blocked.
 **Config the SUSE way.** Vendor defaults stay in `/usr/etc`, my changes live as
 drop-ins in `/etc`, so updates never overwrite them.
 
+**Configuration as code, tested before production.** The setup is being rewritten as
+Ansible roles ([`ansible/`](ansible/)), run from a Leap 16.1 control node with SUSE's own
+Ansible packages and Linux System Roles. Every role is tested on a fresh Leap 16.1 VM from
+the official cloud image: lint at the `production` profile, a check run, the real run, and a
+second run that must change nothing. The baseline role (zypper policy, updates and reboot
+window, time) is done; firewall, SELinux, SSH and backup follow.
+
 **Post-quantum where it is available.** SSH uses the hybrid key exchange mlkem768x25519 (OpenSSH default), HTTPS negotiates X25519MLKEM768 (OpenSSL 3.5), and the WireGuard tunnel adds a pre-shared key, so recorded traffic stays protected even if X25519 falls. Host and user keys are still Ed25519 and move to hybrid ML-DSA keys once the distribution ships OpenSSH 10.6. Data at rest (borg, LUKS) uses symmetric cryptography and is not affected.
 
 **Licensing and providers chosen on purpose.** The stack is built from GPL, AGPL,
@@ -94,6 +101,8 @@ hosting come from EU-based providers.
     nextcloud/    PHP-FPM pool, PHP and MariaDB settings, update script
     postfix/      authenticated outbound mail relay, localhost only
     selinux/      notes on contexts, booleans, and pitfalls
+    kernel/       temporary kernel mitigations (modprobe blocks)
+    ansible/      the setup as Ansible roles, tested on a fresh Leap 16.1 VM
     notes/        SCA study notes written while building this
 
 ## Status

@@ -33,3 +33,7 @@ How to tell the fix has arrived:
 zypper lp --cve=CVE-2026-145930                                     # patch listed as needed / applied
 rpm -qf /boot/vmlinuz-$(uname -r) --changelog | grep -m1 CVE-2026-145930   # running kernel mentions the CVE
 ~~~
+
+Status 20 December 2026: a kernel update (`6.12.0-160100.10`) arrived without the fix: no
+patch listed by `zypper lp`, no CVE line in the changelog. The block stays and survived the
+reboot into the new kernel.

@@ -181,6 +181,7 @@ sudo rebootmgrctl set-strategy maint-window
 sudo rebootmgrctl set-window 03:40 45m
 ```
 - Overrides in `/etc/os-update.conf` (only changed variables). `UPDATE_CMD`: `auto` | `security` | `up` | `dup`.
+- `rebootmgrctl set-strategy` / `set-window` write drop-ins: `/etc/rebootmgr/rebootmgr.conf.d/50-strategy.conf` (`strategy=maint-window`) and `50-maintenance-window.conf` (`window-start=*-*-* 03:40:00` is a systemd calendar expression, `window-duration=00:45` is hh:mm). Configuration management should write exactly these files.
 - Services using replaced libraries are restarted; a reboot is only requested when needed (`zypper needs-rebooting` → exit 102).
 - A run fails with "System management is locked" if someone runs zypper by hand at that moment; the next run retries.
 - Night check: `journalctl --list-boots`, `rpm -qa --last | head`, `/var/log/zypp/history`, `snapper list`, `zypper ps -s`.
@@ -196,6 +197,22 @@ sudo rebootmgrctl set-window 03:40 45m
 - certbot in webroot mode keeps the nginx config under your control; a deploy hook reloads nginx after renewal; `certbot renew --dry-run`.
 - HSTS can't be revoked on the visitor side → the domain must always have a valid certificate. No `includeSubDomains` before every subdomain runs HTTPS.
 - CAA record (`0 issue "letsencrypt.org"`) restricts which CA may issue certificates.
+
+## Configuration as code (Ansible)
+
+```
+ansible-inventory --graph
+ansible all -m ping
+ansible-doc community.general.zypper
+ansible-lint                                        # profile from .ansible-lint
+ansible-playbook playbooks/site.yml --check --diff
+ansible-playbook playbooks/site.yml                 # run twice: the second run must report changed=0
+```
+- Control node on Leap 16.1 with the distribution's packages: `ansible` (ansible-core plus community collections), `ansible-lint`, `ansible-linux-system-roles` (`suse.linux_system_roles`).
+- SUSE's system roles cover firewall, selinux, postfix, timesync, systemd, sudo, journald, cockpit, aide and more. The `ssh` role configures the SSH *client*; sshd hardening needs an own role.
+- Role defaults stay neutral, site values live in the inventory; hosts are grouped by function, not by name.
+- Idempotency is the real test: a second run must change nothing.
+- Host keys: `ssh-keyscan` and compare the fingerprint with one already trusted; never `host_key_checking = False`.
 
 ## Lessons learned
 
@@ -227,3 +244,9 @@ sudo rebootmgrctl set-window 03:40 45m
 - **No caching header is not "no caching":** without `Cache-Control`, browsers guess a lifetime from `Last-Modified` and show outdated pages. For HTML, `expires epoch` via a `map` on the content type forces revalidation without the `add_header` inheritance trap.
 - **An empty timer assignment resets every trigger:** `OnUnitActiveSec=` in a drop-in, meant to replace only the interval, also removes `OnBootSec=` from the main unit. The timer keeps running until the next reboot and then never starts again. Set `OnBootSec=` again after the reset and check with `systemctl show <timer> -p TimersMonotonic`.
 - **A module can be in use without doing anything:** for "Dirty Wrap" (CVE-2026-145930) the fix was to block the `tls` kernel module (`install tls /bin/false` in `/etc/modprobe.d/`; a plain `blacklist` doesn't stop on-demand loading). `modprobe -r` failed silently because nginx's OpenSSL attached `tcp-ulp-tls` to every HTTPS connection (`ss -tinp`), although `/proc/net/tls_stat` showed no kTLS traffic at all. `ssl_conf_command Options -KTLS;` plus an nginx restart freed it. Check that a blocked module really can't load: `modprobe <module>` must fail.
+- **Check mode can't see what it would install:** on a fresh host, `--check` fails at enabling units whose package was only "installed" in check mode. `ignore_errors: "{{ ansible_check_mode }}"` on those tasks and their handlers ignores exactly this case; ansible-lint accepts the form even at the `production` profile.
+- **A lint profile is a file setting:** without `profile: production` in `.ansible-lint`, ansible-lint only reports the highest profile reached and still passes a weaker one.
+- **Packaged collections vs. Galaxy:** `ansible-galaxy collection install -r requirements.yml` puts newer Galaxy versions in front of the distribution's collections. On a control node that should match SLES, the file only documents what is needed.
+- **`virt-install --cloud-init` is an install phase:** when the guest reboots during first boot, libvirt powers it off and removes the seed CD; the next boot falls back to the interactive first-boot wizard. A permanently attached NoCloud seed ISO (volume label `cidata`) avoids that.
+- **Docker breaks libvirt NAT:** Docker sets the iptables `FORWARD` policy to DROP, so VMs still get DHCP but no internet. Allow the libvirt bridge in the `DOCKER-USER` chain.
+- **Secret scanners don't know your host names:** gitleaks finds keys and tokens, not internal names or addresses. Run it together with a `git grep` for your own terms, and remember that git hooks are not cloned to a new machine.
