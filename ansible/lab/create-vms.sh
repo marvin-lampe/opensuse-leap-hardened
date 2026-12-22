@@ -3,7 +3,7 @@
 # Copy lab/seed/user-data-<vm>.yaml.example to user-data-<vm>.yaml and insert your keys first.
 # Usage: sudo ./create-vms.sh /path/to/Leap-16.1-Minimal-VM.x86_64-Cloud.qcow2
 set -euo pipefail
-img=$1
+img=${1:?usage: sudo ./create-vms.sh /path/to/Leap-16.1-Minimal-VM.x86_64-Cloud.qcow2}
 d=/var/lib/libvirt/images
 here=$(cd "$(dirname "$0")" && pwd)
 [ -e "$d/leap161-base.qcow2" ] && { echo "leap161-base.qcow2 exists: remove the lab VMs and the base image first" >&2; exit 1; }

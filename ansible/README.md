@@ -40,6 +40,18 @@ virsh net-update default add ip-dhcp-host "<host mac='…' name='node1' ip='…'
 virsh snapshot-create-as node1 fresh       # clean state for every full test; virsh snapshot-revert node1 fresh
 ```
 
+Control node setup on `ctrl`:
+
+```
+sudo zypper in ansible ansible-lint ansible-linux-system-roles git
+# put the lab key at ~/.ssh/ansible_lab, then for every target:
+k=$(mktemp)                        # private temp file (0600), not a fixed name in /tmp
+ssh-keyscan -t ed25519 node1 > "$k"
+ssh-keygen -lf "$k"                # compare with the fingerprint seen on the libvirt host's console or first login
+cat "$k" >> ~/.ssh/known_hosts && rm "$k"
+cd <clone>/ansible && ansible all -m ping
+```
+
 Gotcha: if Docker runs on the libvirt host, it sets the iptables FORWARD policy to
 DROP and the VMs get DHCP but no internet. Allow `virbr0` in the `DOCKER-USER` chain.
 
@@ -47,13 +59,11 @@ DROP and the VMs get DHCP but no internet. Allow `virbr0` in the `DOCKER-USER` c
 
 ```
 ansible-lint
-ansible-playbook playbooks/site.yml --check --diff
 ansible-playbook playbooks/site.yml                # applies the changes
 ansible-playbook playbooks/site.yml                # must report changed=0
 ```
 
-On a fresh VM, `--check` cannot enable units of packages that check mode did not
-install; the roles ignore exactly these errors, and only in check mode.
+Check mode (`ansible-playbook playbooks/site.yml --check --diff`) is for hosts that are already configured, for example production before a change: it shows exactly what a run would change. On a fresh VM it stops in the vendor firewall role, which needs the firewalld tools that check mode does not install. The own roles ignore the matching errors (units of packages not installed yet), but only in check mode.
 
 ## Why the control node runs openSUSE Leap, not the workstation's own Ansible
 
