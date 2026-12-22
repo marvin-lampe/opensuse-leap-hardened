@@ -13,3 +13,6 @@ Alerts when a systemd unit fails, plus a reusable sender for other jobs:
 The ntfy topic URL is a secret: it comes from ansible-vault, is written root-only
 (0600) and never shown (`no_log`, no diff). Without it the scripts only log.
 Mail is switched on with `notifications_mail_enabled` once a relay works.
+
+With `notifications_push_required: true` (production) the role stops instead of
+removing the push URL when the inventory or vault lacks it.

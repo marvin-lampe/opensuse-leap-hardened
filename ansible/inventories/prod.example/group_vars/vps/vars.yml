@@ -1,0 +1,13 @@
+---
+base_timezone: Europe/Berlin
+base_reboot_window_start: "*-*-* 04:00:00"
+base_reboot_window_duration: "00:45"
+vps_tunnel_interface: wg0
+vps_tunnel_peer: 10.10.10.2
+
+# notifications: real prefix and recipient here; the push URL is a secret from vault.yml
+notifications_prefix: vps
+notifications_mail_to: admin@example.org
+notifications_mail_enabled: true
+notifications_push_required: true
+notifications_ntfy_url: "{{ vault_notifications_ntfy_url }}"

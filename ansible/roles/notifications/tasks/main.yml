@@ -1,4 +1,14 @@
 ---
+- name: Refuse to switch off push alerts where they are required
+  ansible.builtin.assert:
+    that:
+      - notifications_ntfy_url | length > 0
+    fail_msg: >-
+      notifications_push_required is true but notifications_ntfy_url is empty:
+      this run would remove the push URL and silence all alerts. Check the vault.
+    quiet: true
+  when: notifications_push_required | bool
+
 - name: Create the notification config directory
   ansible.builtin.file:
     path: /etc/notify

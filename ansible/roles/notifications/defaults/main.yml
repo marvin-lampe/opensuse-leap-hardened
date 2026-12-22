@@ -14,3 +14,7 @@ notifications_ntfy_url: ""
 # Units that get "OnFailure=notify-failure@%n.service" as a drop-in.
 # Own units set OnFailure= in their unit files (their roles).
 notifications_on_failure_units: []
+
+# Set to true where push alerts must exist (production): the role then refuses
+# to run with an empty URL instead of removing the URL file and going silent.
+notifications_push_required: false

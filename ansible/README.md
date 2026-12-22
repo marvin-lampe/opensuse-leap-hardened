@@ -15,7 +15,7 @@ inventories/lab/               # public lab inventory (libvirt default network)
 inventories/prod.example/      # structure of a real inventory, example values only
 inventories/prod/              # real hosts – not in the repository (.gitignore)
 lab/                           # cloud-init seed examples + VM creation script
-playbooks/site.yml             # base, then suse.linux_system_roles.firewall and .selinux
+playbooks/site.yml             # base, firewall, selinux, sshd_hardening, notifications
 playbooks/group_vars/vps.yml   # firewall rules and SELinux booleans shared by every inventory
 roles/base/                    # zypper policy, packages, time, os-update + rebootmgr
 roles/sshd_hardening/          # sshd drop-in, validated before sshd is reloaded

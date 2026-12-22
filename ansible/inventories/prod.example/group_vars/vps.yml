@@ -1,6 +1,0 @@
----
-base_timezone: Europe/Berlin
-base_reboot_window_start: "*-*-* 04:00:00"
-base_reboot_window_duration: "00:45"
-vps_tunnel_interface: wg0
-vps_tunnel_peer: 10.10.10.2

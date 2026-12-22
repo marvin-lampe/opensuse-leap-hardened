@@ -1,0 +1,5 @@
+---
+# Copy to vault.yml in this directory and encrypt it:
+#   ansible-vault encrypt --vault-id prod@prompt vault.yml
+# vault.yml is in .gitignore; only this example with placeholders is published.
+vault_notifications_ntfy_url: https://ntfy.example.org/replace-with-your-topic
