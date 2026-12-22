@@ -74,7 +74,7 @@ Ansible roles ([`ansible/`](ansible/)), run from a Leap 16.1 control node with S
 Ansible packages and Linux System Roles. Every role is tested on a fresh Leap 16.1 VM from
 the official cloud image: lint at the `production` profile, the real run, and a
 second run that must change nothing (check mode is for hosts that are already configured, such as production before a change). The baseline role (zypper policy, updates and reboot
-window, time), the firewall and SELinux (SUSE's system roles) are done; SSH, backup and monitoring follow.
+window, time), the firewall and SELinux (SUSE's system roles) and sshd hardening are done; backup and monitoring follow.
 
 **Post-quantum where it is available.** SSH uses the hybrid key exchange mlkem768x25519 (OpenSSH default), HTTPS negotiates X25519MLKEM768 (OpenSSL 3.5), and the WireGuard tunnel adds a pre-shared key, so recorded traffic stays protected even if X25519 falls. Host and user keys are still Ed25519 and move to hybrid ML-DSA keys once the distribution ships OpenSSH 10.6. Data at rest (borg, LUKS) uses symmetric cryptography and is not affected.
 

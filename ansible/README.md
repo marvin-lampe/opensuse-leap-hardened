@@ -3,9 +3,7 @@
 The server setup from this repository as code: roles for openSUSE Leap 16 / SLES 16,
 tested on a fresh VM before they touch production.
 
-**Status:** `base` role, firewall and SELinux (`suse.linux_system_roles`) done. Next:
-an own role for sshd hardening (the SUSE collection only ships the SSH *client* role),
-then own roles for notifications, backup and monitoring.
+**Status:** `base`, firewall and SELinux (`suse.linux_system_roles`) and the own `sshd_hardening` role (the SUSE collection only ships the SSH *client* role) are done. Next: own roles for notifications, backup and monitoring.
 
 ## Layout
 
@@ -20,6 +18,7 @@ lab/                           # cloud-init seed examples + VM creation script
 playbooks/site.yml             # base, then suse.linux_system_roles.firewall and .selinux
 playbooks/group_vars/vps.yml   # firewall rules and SELinux booleans shared by every inventory
 roles/base/                    # zypper policy, packages, time, os-update + rebootmgr
+roles/sshd_hardening/          # sshd drop-in, validated before sshd is reloaded
 ```
 
 ## Lab

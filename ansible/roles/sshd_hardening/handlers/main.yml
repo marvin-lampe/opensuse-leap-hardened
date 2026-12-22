@@ -1,0 +1,11 @@
+---
+- name: Check complete sshd configuration
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+  listen: Sshd configuration changed
+
+- name: Reload sshd
+  ansible.builtin.systemd_service:
+    name: sshd.service
+    state: reloaded
+  listen: Sshd configuration changed

@@ -1,0 +1,4 @@
+# Managed by Ansible (role sshd_hardening). Local changes are overwritten.
+{% for key, value in sshd_hardening_options.items() %}
+{{ key }} {{ value }}
+{% endfor %}

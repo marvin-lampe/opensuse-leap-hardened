@@ -1,0 +1,14 @@
+---
+# Written in this order to /etc/ssh/sshd_config.d/10-hardening.conf.
+# sshd uses the first value it reads, and /etc drop-ins come before the vendor
+# drop-ins in /usr/etc, so these win. Crypto settings stay with SUSE's
+# crypto-policies drop-in. AllowTcpForwarding stays on: Cockpit is reached
+# through an SSH tunnel.
+sshd_hardening_options:
+  PasswordAuthentication: "no"
+  KbdInteractiveAuthentication: "no"
+  PermitRootLogin: "no"
+  AuthenticationMethods: publickey
+  X11Forwarding: "no"
+  MaxAuthTries: 3
+  LoginGraceTime: 30

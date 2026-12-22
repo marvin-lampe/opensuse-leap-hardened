@@ -140,16 +140,21 @@ PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitRootLogin no
 AuthenticationMethods publickey
+X11Forwarding no
+MaxAuthTries 3
+LoginGraceTime 30
 ```
 ```
 sudo grep -n -i '^include' /etc/ssh/sshd_config   # drop-in dir must be included
 sudo sshd -t                                     # syntax check
-sudo sshd -T | grep -Ei 'passwordauth|kbdinteractive|permitroot|authenticationmethods'
+sudo sshd -T | grep -Ei 'passwordauth|kbdinteractive|permitroot|authenticationmethods|x11forwarding|maxauthtries|logingracetime'
 sudo systemctl reload sshd                       # keeps existing sessions
 ssh -o PubkeyAuthentication=no user@host         # must fail
 ```
 - sshd uses the **first** value it reads → a drop-in in `/etc/ssh/sshd_config.d/` beats the vendor file in `/usr/etc/ssh/sshd_config.d/`.
 - Always keep one session open while testing. A fresh Leap install may have sshd disabled.
+- `MaxAuthTries 3` counts every key the client offers: with several keys in the agent, the right one must be among the first three, otherwise "Too many authentication failures". Pin the key per host (`IdentityFile` + `IdentitiesOnly yes` in `~/.ssh/config`) and check with `ssh -v host exit 2>&1 | grep -E "Offering|Authenticated"`.
+- `LoginGraceTime 30` also runs while a key passphrase is typed; `X11Forwarding no` because the server has no GUI. `AllowTcpForwarding` stays on: Cockpit is reached through an SSH tunnel.
 - Server options in the **client** file `/etc/ssh/ssh_config` (`AllowUsers`, `PermitRootLogin`) make every `ssh` call abort with "Bad configuration option".
 - `Host` names in `~/.ssh/config` match case-sensitively.
 - Pasted heredocs can get auto-indented so the closing `EOF` is never recognised → `printf`, `echo … | sudo tee`, or an editor.
