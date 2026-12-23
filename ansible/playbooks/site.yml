@@ -7,6 +7,7 @@
     - suse.linux_system_roles.firewall
     - suse.linux_system_roles.selinux
     - sshd_hardening
+    - kernel_mitigations
     - notifications
 
 - name: Backups (receiving side first, then the sending side)

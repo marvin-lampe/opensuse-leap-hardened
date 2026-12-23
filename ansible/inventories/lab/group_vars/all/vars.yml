@@ -5,3 +5,9 @@ ansible_python_interpreter: /usr/bin/python3
 
 # borg: one throwaway passphrase for the lab repositories, from the lab vault
 borg_client_passphrase: "{{ vault_borg_client_passphrase | default('') }}"
+
+# kernel module blocks (closing a mitigation = removing its entry)
+kernel_mitigations_blocked_modules:
+  - name: tls
+    reason: "Dirty Wrap, CVE-2026-145930 - remove once the running kernel has the fix"
+    cve: CVE-2026-145930

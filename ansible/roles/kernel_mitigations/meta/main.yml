@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  author: marvin-lampe
+  description: Blocks kernel modules (modprobe install /bin/false), unloads them, reports when a fixed kernel runs
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: opensuse
+      versions:
+        - all
+    - name: SLES
+      versions:
+        - all
+dependencies: []

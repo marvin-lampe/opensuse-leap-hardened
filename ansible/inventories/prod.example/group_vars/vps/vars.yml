@@ -26,3 +26,12 @@ borg_client_on_calendar: "*-*-* 03:10"   # + up to 15 min delay, must finish bef
 borg_server_authorized_keys:
   - key: "ssh-ed25519 AAAA...home-server-client-key borg@home"
     from: 10.10.10.2
+
+# kernel module blocks (closing a mitigation = removing its entry)
+kernel_mitigations_blocked_modules:
+  - name: tls
+    reason: "Dirty Wrap, CVE-2026-145930 - remove once the running kernel has the fix"
+    cve: CVE-2026-145930
+# a block file made by hand before this role existed
+kernel_mitigations_legacy_files:
+  - /etc/modprobe.d/dirtywrap.conf

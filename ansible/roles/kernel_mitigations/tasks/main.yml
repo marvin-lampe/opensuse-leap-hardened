@@ -1,0 +1,67 @@
+---
+- name: Block the listed kernel modules
+  ansible.builtin.template:
+    src: kernel-mitigations.conf.j2
+    dest: "{{ kernel_mitigations_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: kernel_mitigations_blocked_modules | length > 0
+
+- name: Remove the block file when no module is listed
+  ansible.builtin.file:
+    path: "{{ kernel_mitigations_file }}"
+    state: absent
+  when: kernel_mitigations_blocked_modules | length == 0
+
+- name: Remove hand-made block files replaced by this role
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ kernel_mitigations_legacy_files }}"
+
+- name: Check which blocked modules are loaded
+  ansible.builtin.stat:
+    path: "/sys/module/{{ item.name }}"
+  loop: "{{ kernel_mitigations_blocked_modules }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: kernel_mitigations_loaded
+
+# A module still in use cannot be unloaded: the task turns red and the recap counts it
+# as "ignored", but the play goes on. The block only protects once the module is gone.
+- name: Unload blocked modules that are still loaded
+  community.general.modprobe:
+    name: "{{ item.item.name }}"
+    state: absent
+  loop: "{{ kernel_mitigations_loaded.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: item.stat.exists
+  register: kernel_mitigations_unload
+  ignore_errors: true
+
+- name: Check whether the running kernel already contains the fix
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      rpm -qf "/boot/vmlinuz-$(uname -r)" --changelog | grep -c -- {{ item.cve | quote }}
+    executable: /bin/bash
+  loop: "{{ kernel_mitigations_blocked_modules | selectattr('cve', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.cve }}"
+  register: kernel_mitigations_fixcheck
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Report blocks that are no longer needed
+  ansible.builtin.debug:
+    msg: >-
+      The running kernel mentions {{ item.item.cve }} in its changelog: check with
+      "zypper lp --cve={{ item.item.cve }}", then remove {{ item.item.name }} from
+      kernel_mitigations_blocked_modules.
+  loop: "{{ kernel_mitigations_fixcheck.results }}"
+  loop_control:
+    label: "{{ item.item.cve }}"
+  when: item.rc == 0

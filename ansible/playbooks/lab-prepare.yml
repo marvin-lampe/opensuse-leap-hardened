@@ -1,0 +1,42 @@
+---
+# Lab only: make the test VMs comparable to production before the "fresh" snapshot.
+# The cloud image ships kernel-default-base, a subset without modules such as tls;
+# the production server runs the full kernel-default.
+- name: Lab only - production kernel flavour and current patch level
+  hosts: all
+  become: true
+  tasks:
+    - name: Refuse to run outside the lab inventory
+      ansible.builtin.assert:
+        that:
+          - inventory_dir is search('inventories/lab$')
+        fail_msg: lab-prepare.yml only runs against the lab inventory.
+        quiet: true
+
+    - name: Replace the slim kernel with the full one
+      community.general.zypper:
+        name:
+          - kernel-default
+          - -kernel-default-base
+        state: present
+      register: lab_prepare_kernel
+
+    - name: Update all packages
+      community.general.zypper:
+        name: "*"
+        state: latest
+      register: lab_prepare_update
+
+    - name: Reboot into the new kernel
+      ansible.builtin.reboot:
+        reboot_timeout: 600
+      when: lab_prepare_kernel is changed or lab_prepare_update is changed
+
+    - name: Read the running kernel
+      ansible.builtin.command: uname -r
+      register: lab_prepare_uname
+      changed_when: false
+
+    - name: Show the running kernel
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: {{ lab_prepare_uname.stdout }}"

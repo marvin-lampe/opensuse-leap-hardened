@@ -1,0 +1,7 @@
+# Managed by Ansible (role kernel_mitigations). Local changes are overwritten.
+# "install <module> /bin/false": every attempt to load the module fails, autoload included.
+{% for module in kernel_mitigations_blocked_modules %}
+
+# {{ module.reason | default('no reason given') }}
+install {{ module.name }} /bin/false
+{% endfor %}

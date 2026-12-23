@@ -3,7 +3,7 @@
 The server setup from this repository as code: roles for openSUSE Leap 16 / SLES 16,
 tested on a fresh VM before they touch production.
 
-**Status:** `base`, firewall and SELinux (`suse.linux_system_roles`) and the own roles `sshd_hardening` (the SUSE collection only ships the SSH *client* role), `notifications`, `borg_server` and `borg_client` (with a restore smoke test) are done. Next: monitoring.
+**Status:** `base`, firewall and SELinux (`suse.linux_system_roles`) and the own roles `sshd_hardening` (the SUSE collection only ships the SSH *client* role), `notifications`, `kernel_mitigations`, `borg_server` and `borg_client` (with a restore smoke test) are done, and they manage the production server (every run after a `--check --diff`). Next: wireguard, postfix, cockpit.
 
 ## Layout
 
@@ -20,9 +20,11 @@ playbooks/group_vars/vps.yml   # firewall rules and SELinux booleans shared by e
 roles/base/                    # zypper policy, packages, time, os-update + rebootmgr
 roles/sshd_hardening/          # sshd drop-in, validated before sshd is reloaded
 roles/notifications/           # failure alerts: OnFailure drop-ins, alert and notify scripts
+roles/kernel_mitigations/      # blocked kernel modules as data, e.g. until a fixed kernel arrives
 roles/borg_server/             # receiving side: restricted user, forced append-only borg serve
 roles/borg_client/             # nightly backup: script, sandboxed units, key generated on the client
 playbooks/restore-test.yml     # back up, extract the newest archive, compare with the live files
+playbooks/lab-prepare.yml      # lab only: production kernel flavour and patch level before the snapshot
 ```
 
 ## Lab
@@ -42,7 +44,8 @@ After the first boot, once SSH works (cloud-init done), on the libvirt host:
 
 ```
 virsh net-update default add ip-dhcp-host "<host mac='…' name='node1' ip='…'/>" --live --config   # per VM, keeps addresses stable
-virsh shutdown node1 && virsh snapshot-create-as node1 fresh   # while shut off: a revert then boots with the host's clock
+virsh shutdown node1; sleep 30; virsh domstate node1   # "virsh shutdown" only asks the VM to shut down: wait for "shut off"
+virsh snapshot-create-as node1 fresh                   # while shut off: a revert then boots with the host's clock
 virsh snapshot-revert node1 fresh && virsh start node1        # clean state for every full test
 ```
 
@@ -68,6 +71,16 @@ encrypted with a lab-only vault id. The password file stays outside the reposito
 echo "export ANSIBLE_VAULT_IDENTITY_LIST=lab@$HOME/.vault-pass-lab" >> ~/.bashrc && . ~/.bashrc
 cd inventories/lab/group_vars/all && cp vault.yml.example vault.yml && vi vault.yml
 ansible-vault encrypt --encrypt-vault-id lab vault.yml
+```
+
+Before the first `fresh` snapshot, give the test VMs the production kernel and patch level
+(the cloud image ships `kernel-default-base`, a subset without modules such as `tls`):
+
+```
+ansible-playbook playbooks/lab-prepare.yml      # refuses to run against any other inventory
+# then on the libvirt host, per VM:
+virsh shutdown node1; sleep 30; virsh domstate node1                 # must say "shut off" before the snapshot
+virsh snapshot-delete node1 fresh && virsh snapshot-create-as node1 fresh
 ```
 
 Gotcha: if Docker runs on the libvirt host, it sets the iptables FORWARD policy to

@@ -1,0 +1,12 @@
+---
+# Kernel modules that must not load, e.g. as a mitigation until a fixed kernel is installed:
+#   - name: tls
+#     reason: "Dirty Wrap, CVE-2026-145930 - remove once the running kernel has the fix"
+#     cve: CVE-2026-145930   # optional: the role reports when the running kernel's changelog mentions it
+kernel_mitigations_blocked_modules: []
+
+# modprobe.d file written by this role (removed again when the list is empty)
+kernel_mitigations_file: /etc/modprobe.d/50-kernel-mitigations.conf
+
+# Hand-made block files this role replaces; removed after the role's own file is in place
+kernel_mitigations_legacy_files: []

@@ -2,7 +2,7 @@
 
 | File | Goes to | Purpose |
 |---|---|---|
-| `modprobe.d/dirtywrap.conf` | `/etc/modprobe.d/` | **temporary:** blocks the `tls` module ("Dirty Wrap", CVE-2026-145930) until a fixed kernel is available |
+| Ansible role [`kernel_mitigations`](../ansible/roles/kernel_mitigations/) | `/etc/modprobe.d/50-kernel-mitigations.conf` | **temporary:** blocks the `tls` module ("Dirty Wrap", CVE-2026-145930) until a fixed kernel is available |
 
 ## Dirty Wrap (CVE-2026-145930), December 2026
 
@@ -24,8 +24,10 @@ lsmod | grep -w tls || echo "tls not loaded"
 sudo modprobe tls; echo "exit $?"          # must fail (exit 1)
 ~~~
 
+Since 23 December 2026 the block comes from the Ansible role [`kernel_mitigations`](../ansible/roles/kernel_mitigations/), which replaced the hand-made `/etc/modprobe.d/dirtywrap.conf`. It also unloads the module if something loaded it, and reports when the running kernel's changelog mentions the CVE.
+
 Once `os-update` has installed the fixed kernel and `rebootmgr` has rebooted into it
-(`uname -r`), the modprobe file is removed. The nginx setting stays: kernel TLS isn't needed.
+(`uname -r`), the `tls` entry is removed from `kernel_mitigations_blocked_modules`; the role then deletes its file. The nginx setting stays: kernel TLS isn't needed.
 
 How to tell the fix has arrived:
 

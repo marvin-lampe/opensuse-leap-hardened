@@ -74,7 +74,7 @@ Ansible roles ([`ansible/`](ansible/)), run from a Leap 16.1 control node with S
 Ansible packages and Linux System Roles. Every role is tested on a fresh Leap 16.1 VM from
 the official cloud image: lint at the `production` profile, the real run, and a
 second run that must change nothing (check mode is for hosts that are already configured, such as production before a change). The baseline role (zypper policy, updates and reboot
-window, time), the firewall and SELinux (SUSE's system roles), sshd hardening, failure alerts and the backup in both directions (with an automated restore smoke test) are done; monitoring follows.
+window, time), the firewall and SELinux (SUSE's system roles), sshd hardening, kernel module blocks, failure alerts and the backup in both directions (with an automated restore smoke test) are done and manage the production server; WireGuard, mail and Cockpit follow.
 
 **Post-quantum where it is available.** SSH uses the hybrid key exchange mlkem768x25519 (OpenSSH default), HTTPS negotiates X25519MLKEM768 (OpenSSL 3.5), and the WireGuard tunnel adds a pre-shared key, so recorded traffic stays protected even if X25519 falls. Host and user keys are still Ed25519 and move to hybrid ML-DSA keys once the distribution ships OpenSSH 10.6. Data at rest (borg, LUKS) uses symmetric cryptography and is not affected.
 
@@ -101,7 +101,7 @@ hosting come from EU-based providers.
     nextcloud/    PHP-FPM pool, PHP and MariaDB settings, update script
     postfix/      authenticated outbound mail relay, localhost only
     selinux/      notes on contexts, booleans, and pitfalls
-    kernel/       temporary kernel mitigations (modprobe blocks)
+    kernel/       Dirty Wrap mitigation and its status (blocks: Ansible role kernel_mitigations)
     ansible/      the setup as Ansible roles, tested on a fresh Leap 16.1 VM
     notes/        SCA study notes written while building this
 
