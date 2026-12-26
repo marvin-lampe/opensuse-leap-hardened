@@ -52,3 +52,10 @@ mail_relay_user: user@provider.example
 mail_relay_password: "{{ vault_mail_relay_password | default('') }}"
 mail_relay_sender: admin@example.org
 mail_relay_myhostname: vps.example.org
+
+# monitoring: the home server as seen from the VPS (tunnel address from vps_tunnel_peer)
+monitoring_home_watch_ssh_port: 22
+monitoring_home_watch_web_host: home.example.net
+monitoring_home_watch_quiet_start: "0520"   # the home server's own nightly backup and updates
+monitoring_home_watch_quiet_end: "0620"
+monitoring_home_watch_extra_tls: []         # e.g. [{port: 8448, label: Matrix}]

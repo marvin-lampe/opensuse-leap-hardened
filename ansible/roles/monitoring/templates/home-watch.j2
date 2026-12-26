@@ -1,0 +1,91 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# {{ monitoring_home_watch_name }} (every {{ monitoring_home_watch_interval }}): is {{ monitoring_home_watch_label }} up and healthy?
+# Pushes only on confirmed state changes (two matching runs); stays quiet if this
+# server's own connectivity is down.
+set -u
+DIR=/var/lib/{{ monitoring_home_watch_name }}       # StateDirectory=
+STATE=$DIR/last                         # last reported state
+PENDING=$DIR/pending                    # unconfirmed change from the previous run
+{% if monitoring_home_watch_extra_tls | length > 0 %}
+EXTRA=$DIR/extra-tls                    # last results of the less frequent TLS checks
+{% endif %}
+LOG=/var/log/{{ monitoring_home_watch_name }}.log
+NTFY=$(cat /etc/notify/ntfy-url 2>/dev/null)
+TUNNEL={{ monitoring_home_watch_tunnel_address }}
+SSH_PORT={{ monitoring_home_watch_ssh_port }}
+{% if monitoring_home_watch_web_host | length > 0 %}
+WEB={{ monitoring_home_watch_web_host }}
+{% endif %}
+problems=()
+
+curl -fsS -m 10 -o /dev/null {{ monitoring_connectivity_url }} || exit 0
+
+ping -c 2 -W 3 "$TUNNEL" >/dev/null || problems+=("{{ monitoring_home_watch_label }} not reachable through the tunnel")
+timeout 5 bash -c "</dev/tcp/$TUNNEL/$SSH_PORT" 2>/dev/null || problems+=("{{ monitoring_home_watch_label }} SSH not answering")
+{% if monitoring_home_watch_web_host | length > 0 %}
+
+# {{ monitoring_home_watch_quiet_start }}-{{ monitoring_home_watch_quiet_end }}: nightly jobs on {{ monitoring_home_watch_label }} stop the web service on purpose
+# -> keep the previous web and TLS results instead of checking
+hm=$(date +%H%M)
+if [ "$hm" -ge {{ monitoring_home_watch_quiet_start }} ] && [ "$hm" -lt {{ monitoring_home_watch_quiet_end }} ]; then
+    while read -r l; do problems+=("$l"); done < <(grep -E '^(web|TLS) ' "$STATE" 2>/dev/null)
+else
+    status=$(curl -fsS -m 20 "https://$WEB/status.php") || status=""
+    echo "$status" | grep -q '"installed":true' && echo "$status" | grep -q '"maintenance":false' \
+        || problems+=("web service on $WEB not healthy")
+
+    # certificate must stay valid for at least 24 h; a failed handshake is reported as such,
+    # not as an expiring certificate
+    cert=$(echo | timeout 15 openssl s_client -connect "$WEB:443" -servername "$WEB" 2>/dev/null | openssl x509 2>/dev/null)
+    if [ -z "$cert" ]; then
+        problems+=("TLS $WEB:443 not reachable")
+    elif ! echo "$cert" | openssl x509 -noout -checkend 86400 >/dev/null; then
+        problems+=("TLS $WEB:443 certificate expires within 24 h")
+    fi
+{% if monitoring_home_watch_extra_tls | length > 0 %}
+
+    # further TLS ports: every {{ monitoring_home_watch_extra_tls_minutes }} min, in between the last result counts
+    if [ -z "$(find "$EXTRA" -mmin -{{ monitoring_home_watch_extra_tls_minutes }} 2>/dev/null)" ]; then
+        extra=()
+{% for t in monitoring_home_watch_extra_tls %}
+        c=$(echo | timeout 15 openssl s_client -connect "$WEB:{{ t.port }}" -servername "$WEB" 2>/dev/null | openssl x509 2>/dev/null)
+        if [ -z "$c" ]; then
+            extra+=("TLS $WEB:{{ t.port }} ({{ t.label }}) not reachable")
+        elif ! echo "$c" | openssl x509 -noout -checkend 86400 >/dev/null; then
+            extra+=("TLS $WEB:{{ t.port }} ({{ t.label }}) certificate expires within 24 h")
+        fi
+{% endfor %}
+        printf '%s\n' "${extra[@]}" > "$EXTRA"
+    fi
+    while read -r l; do [ -n "$l" ] && problems+=("$l"); done < "$EXTRA"
+{% endif %}
+fi
+{% endif %}
+{% if monitoring_home_watch_backup_repo | length > 0 %}
+
+# the off-site backup of {{ monitoring_home_watch_label }} arrives here; borg writes new files with every run
+[ -n "$(find {{ monitoring_home_watch_backup_repo }} -type f -newermt '26 hours ago' -print -quit)" ] \
+    || problems+=("no off-site backup from {{ monitoring_home_watch_label }} in 26 h")
+{% endif %}
+
+now=$(printf '%s\n' "${problems[@]}")
+old=$(cat "$STATE" 2>/dev/null)
+
+# debounce: report a change only if two consecutive runs agree
+# (a short restart or network glitch must not cause an alert)
+if [ "$now" = "$old" ]; then rm -f "$PENDING"; exit 0; fi
+if [ ! -f "$PENDING" ] || [ "$now" != "$(cat "$PENDING")" ]; then printf '%s' "$now" > "$PENDING"; exit 0; fi
+
+if [ -n "$now" ]; then
+    title="{{ monitoring_home_watch_label }}: problem"; prio=high; tags=warning; msg="$now"
+else
+    title="{{ monitoring_home_watch_label }}: all OK again"; prio=default; tags=white_check_mark; msg="All checks pass"
+fi
+printf '=== %s %s\n%s\n\n' "$(date '+%F %T')" "$title" "$msg" >> "$LOG"
+if [ -z "$NTFY" ]; then
+    printf '%s' "$now" > "$STATE"         # no push configured: log each change once
+else
+    curl -fsS -m 10 -H "Title: $title" -H "Priority: $prio" -H "Tags: $tags" -d "$msg" "$NTFY" >/dev/null \
+        && printf '%s' "$now" > "$STATE"  # saved only if the push worked -> retried next run
+fi

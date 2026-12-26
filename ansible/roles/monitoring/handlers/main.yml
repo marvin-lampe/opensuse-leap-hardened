@@ -1,0 +1,10 @@
+---
+# A changed timer only takes effect after a restart; restarting does not run the job.
+- name: Reload systemd and restart the monitoring timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: restarted
+    daemon_reload: true
+  loop:
+    - morning-report.timer
+    - "{{ monitoring_home_watch_name }}.timer"

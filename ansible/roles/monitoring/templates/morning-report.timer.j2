@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily {{ monitoring_notify_prefix }} morning report
+
+[Timer]
+OnCalendar={{ monitoring_morning_report_on_calendar }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

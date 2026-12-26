@@ -20,3 +20,5 @@ Design rules:
 - `OnFailure=` only fires when a unit fails. A job that never runs needs an
   outside watcher hence the mutual checks instead of an external
   dead-man's-switch service.
+
+`morning-report` and `home-watch` are deployed by the Ansible role [`monitoring`](../ansible/roles/monitoring/) (templates with the real values from the inventory); `vps-watch` runs on the home server and is installed there by hand.

@@ -1,0 +1,11 @@
+[Unit]
+Description=Check {{ monitoring_home_watch_label }} health
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/{{ monitoring_home_watch_name }}
+StateDirectory={{ monitoring_home_watch_name }}
+PrivateTmp=yes
+ProtectHome=yes

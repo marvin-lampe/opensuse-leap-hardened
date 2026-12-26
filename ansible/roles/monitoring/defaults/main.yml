@@ -1,0 +1,28 @@
+---
+# Monitoring on the VPS: morning report and a watcher for the home server.
+
+# Prefix of the notify script from the notifications role (/usr/local/sbin/<prefix>-notify)
+monitoring_notify_prefix: "{{ notifications_prefix | default('vps') }}"
+
+# morning-report: one message per day, only if something happened overnight
+monitoring_morning_report_on_calendar: "*-*-* 04:45"
+
+# home-watch: is the home server up and healthy? Push on confirmed state changes only.
+monitoring_home_watch_name: home-watch          # script, units, state directory and log are named after it
+monitoring_home_watch_label: home server        # used in the messages
+monitoring_home_watch_interval: 150s
+monitoring_home_watch_tunnel_address: "{{ vps_tunnel_peer | default('10.10.10.2') }}"
+monitoring_home_watch_ssh_port: 22
+# Web host of the home server (Nextcloud status.php and TLS on 443); empty = no web checks
+monitoring_home_watch_web_host: ""
+# The home server's own nightly jobs stop the web service on purpose: keep the previous
+# web and TLS results in this window (HHMM, local time)
+monitoring_home_watch_quiet_start: "0520"
+monitoring_home_watch_quiet_end: "0620"
+# Further TLS ports on the web host, checked less often, e.g. [{port: 8448, label: Matrix}]
+monitoring_home_watch_extra_tls: []
+monitoring_home_watch_extra_tls_minutes: 30
+# borg repository the home server's off-site backup arrives in; empty = no check
+monitoring_home_watch_backup_repo: "/var/lib/{{ borg_server_user | default('borg-incoming') }}/repo"
+# Reachability test of this server's own internet connection: if it fails, stay quiet
+monitoring_connectivity_url: https://ntfy.sh

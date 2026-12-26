@@ -18,6 +18,7 @@ Notes:
   double `.service.service` suffix in the instance name is correct.
 - The template unit `notify-failure@.service` and the `50-notify.conf` drop-in are deployed by the Ansible role [`notifications`](../ansible/roles/notifications/).
 - `borg-backup.service`, its timer and its `20-hardening.conf` drop-in are deployed by the Ansible role [`borg_client`](../ansible/roles/borg_client/).
+- `morning-report` and `home-watch` with their timers and `20-hardening.conf` drop-ins are deployed by the Ansible role [`monitoring`](../ansible/roles/monitoring/).
 - `printf` with `%%n` writes a literal `%n` when creating units from the shell.
 - Unit runtime properties (`ExecMainStartTimestamp`) reset at boot. Scripts that
   look back across a reboot read the journal instead.

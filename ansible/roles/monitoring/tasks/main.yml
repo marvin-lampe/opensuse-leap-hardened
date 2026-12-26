@@ -1,0 +1,78 @@
+---
+- name: Install the morning report and the home server watcher
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "/usr/local/sbin/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - {src: morning-report.j2, dest: morning-report}
+    - {src: home-watch.j2, dest: "{{ monitoring_home_watch_name }}"}
+  loop_control:
+    label: "{{ item.dest }}"
+
+# ReadWritePaths= fails the unit if a path is missing: create the logs (an existing file is left as it is)
+- name: Create the log files the sandboxed units write to
+  ansible.builtin.copy:
+    content: ""
+    dest: "{{ item }}"
+    force: false
+    owner: root
+    group: root
+    mode: "0600"
+  loop:
+    - "/var/log/{{ monitoring_home_watch_name }}.log"
+    - "/var/log/{{ monitoring_notify_prefix }}-alerts.log"
+
+- name: Install the units
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "/etc/systemd/system/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - {src: morning-report.service.j2, dest: morning-report.service}
+    - {src: morning-report.timer.j2, dest: morning-report.timer}
+    - {src: home-watch.service.j2, dest: "{{ monitoring_home_watch_name }}.service"}
+    - {src: home-watch.timer.j2, dest: "{{ monitoring_home_watch_name }}.timer"}
+  loop_control:
+    label: "{{ item.dest }}"
+  notify: Reload systemd and restart the monitoring timers
+
+- name: Create the drop-in directories
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.service.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - morning-report
+    - "{{ monitoring_home_watch_name }}"
+
+- name: Install the sandboxing drop-ins
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "/etc/systemd/system/{{ item.unit }}.service.d/20-hardening.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - {src: morning-report-hardening.conf.j2, unit: morning-report}
+    - {src: home-watch-hardening.conf.j2, unit: "{{ monitoring_home_watch_name }}"}
+  loop_control:
+    label: "{{ item.unit }}"
+  notify: Reload systemd and restart the monitoring timers
+
+- name: Enable the timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  loop:
+    - morning-report.timer
+    - "{{ monitoring_home_watch_name }}.timer"
+  ignore_errors: "{{ ansible_check_mode }}"
