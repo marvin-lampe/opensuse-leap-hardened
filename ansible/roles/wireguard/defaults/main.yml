@@ -1,0 +1,30 @@
+---
+# One WireGuard tunnel as a NetworkManager connection (keyfile).
+wireguard_interface: wg0
+
+# Keep the UUID of a connection that already exists (nmcli -g connection.uuid connection show <name>).
+# Otherwise derived from host and interface, so it stays the same between runs.
+wireguard_connection_uuid: "{{ (inventory_hostname ~ '/' ~ wireguard_interface) | to_uuid }}"
+
+# Tunnel address with prefix length, e.g. 10.10.10.1/24
+wireguard_address: ""
+
+# UDP port to listen on. 0 = no fixed port (the connecting side gets a random one).
+wireguard_listen_port: 0
+
+# firewalld zone NetworkManager puts the interface in ("" = the default zone)
+wireguard_zone: ""
+
+# Secret: this host's private key (wg genkey), from ansible-vault
+wireguard_private_key: ""
+
+# Peers: public_key, or inventory_host for a peer managed in the same run (lab);
+# allowed_ips (list); optional preshared_key (secret, wg genpsk), endpoint ("host:port"),
+# persistent_keepalive (seconds, on the side that connects from behind NAT).
+wireguard_peers: []
+
+# Files left over from setting the tunnel up by hand, removed after the keyfile is in place
+wireguard_legacy_files: []
+
+# Lab: wait until every peer has completed a handshake
+wireguard_verify_handshake: false

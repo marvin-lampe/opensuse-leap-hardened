@@ -1,0 +1,87 @@
+---
+- name: Check the tunnel settings
+  ansible.builtin.assert:
+    that:
+      - wireguard_private_key is match(wireguard_key_regex)
+      - wireguard_address is match('^[0-9.]+/[0-9]+$')
+      - wireguard_peers | length > 0
+      - wireguard_peers | rejectattr('allowed_ips', 'defined') | list | length == 0
+      - >-
+        wireguard_peers | rejectattr('public_key', 'defined')
+        | rejectattr('inventory_host', 'defined') | list | length == 0
+      - >-
+        wireguard_peers | selectattr('preshared_key', 'defined') | map(attribute='preshared_key')
+        | reject('match', wireguard_key_regex) | list | length == 0
+    fail_msg: >-
+      Set wireguard_private_key (vault), wireguard_address and at least one peer with allowed_ips and
+      public_key or inventory_host; keys are 44 characters of base64.
+    quiet: true
+
+- name: Install the WireGuard tools (wg, for keys and status)
+  community.general.zypper:
+    name: wireguard-tools
+    state: present
+
+- name: Derive this host's public key from its private key
+  ansible.builtin.command:
+    cmd: wg pubkey
+    stdin: "{{ wireguard_private_key }}"
+  register: wireguard_pubkey
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Show the public key (to configure a peer that is not managed here)
+  ansible.builtin.debug:
+    msg: "{{ wireguard_interface }} public key: {{ wireguard_pubkey.stdout }}"
+    verbosity: 1
+
+# No "managed by Ansible" header: the file stays byte for byte in NetworkManager's own format,
+# so a check against a hand-made connection can report "unchanged" and the tunnel is not
+# re-activated (it is often the very path this run uses).
+- name: Write the NetworkManager connection
+  ansible.builtin.template:
+    src: wireguard.nmconnection.j2
+    dest: "{{ wireguard_keyfile }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  diff: false
+  notify: Wireguard connection changed
+
+- name: Remove files left over from the manual setup
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ wireguard_legacy_files }}"
+
+- name: Apply a changed connection now
+  ansible.builtin.meta: flush_handlers
+
+- name: Check whether the connection is active
+  ansible.builtin.command:
+    argv: [nmcli, -g, GENERAL.STATE, connection, show, "{{ wireguard_connection_uuid }}"]
+  register: wireguard_state
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Activate the connection
+  ansible.builtin.command:
+    argv: [nmcli, connection, up, "{{ wireguard_connection_uuid }}"]
+  changed_when: true
+  when: wireguard_state.stdout != 'activated'
+
+- name: Wait for a handshake with every peer (lab)
+  ansible.builtin.command:
+    argv: [wg, show, "{{ wireguard_interface }}", latest-handshakes]
+  register: wireguard_handshakes
+  changed_when: false
+  check_mode: false
+  until: >-
+    wireguard_handshakes.stdout_lines | length == wireguard_peers | length
+    and wireguard_handshakes.stdout_lines | map('split') | map('last') | select('equalto', '0') | list | length == 0
+  retries: 10
+  delay: 3
+  when: wireguard_verify_handshake | bool

@@ -1,0 +1,4 @@
+---
+wireguard_keyfile: "/etc/NetworkManager/system-connections/{{ wireguard_interface }}.nmconnection"
+# a WireGuard key or pre-shared key: 32 bytes, base64
+wireguard_key_regex: '^[A-Za-z0-9+/]{43}=$'

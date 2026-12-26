@@ -4,3 +4,5 @@
 # vault.yml is in .gitignore; only this example with placeholders is published.
 vault_notifications_ntfy_url: https://ntfy.example.org/replace-with-your-topic
 vault_borg_client_passphrase: replace-with-the-repository-passphrase
+vault_wireguard_private_key: replace-with-the-private-key-of-the-existing-connection
+vault_wireguard_preshared_key: replace-with-the-pre-shared-key-of-the-existing-connection

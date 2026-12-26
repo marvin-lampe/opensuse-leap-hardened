@@ -3,13 +3,19 @@
 # group_vars, so inventories only set what differs: vps_tunnel_interface,
 # vps_tunnel_peer (plus timezone, reboot window, admin tools).
 
+# wireguard – the VPS end of the tunnel listens; the home server connects to it.
+# The firewall rule below opens the same port.
+wireguard_interface: "{{ vps_tunnel_interface }}"
+wireguard_listen_port: 51820
+wireguard_zone: drop
+
 # suse.linux_system_roles.firewall – explicit rules, no "previous: replaced"
 # (a reset would briefly reject new connections on a production web server)
 firewall:
   - service: [http, https, ssh]
     zone: public
     state: enabled
-  - port: 51820/udp
+  - port: "{{ wireguard_listen_port }}/udp"
     zone: public
     state: enabled
   - service: [cockpit, dhcpv6-client]

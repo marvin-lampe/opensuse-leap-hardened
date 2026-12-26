@@ -4,3 +4,11 @@ borg_client_ssh_alias: home-borg
 borg_client_server_address: backup1
 borg_client_server_inventory_host: backup1
 borg_client_init_repo: true
+
+# WireGuard: node1 listens like the VPS (port and zone from playbooks/group_vars/vps.yml)
+wireguard_address: 10.10.10.1/24
+wireguard_private_key: "{{ vault_wireguard_node1_private_key | default('') }}"
+wireguard_peers:
+  - inventory_host: backup1
+    preshared_key: "{{ vault_wireguard_lab_preshared_key | default('') }}"
+    allowed_ips: [10.10.10.2/32]

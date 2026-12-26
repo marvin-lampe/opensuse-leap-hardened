@@ -5,3 +5,14 @@ borg_client_server_address: node1
 borg_client_server_inventory_host: node1
 borg_client_init_repo: true
 borg_client_ssh_key: /root/.ssh/borg_vps
+
+# WireGuard: backup1 connects to node1 like the home server to the VPS
+wireguard_interface: wg0
+wireguard_address: 10.10.10.2/24
+wireguard_private_key: "{{ vault_wireguard_backup1_private_key | default('') }}"
+wireguard_peers:
+  - inventory_host: node1
+    endpoint: node1:51820
+    persistent_keepalive: 25
+    preshared_key: "{{ vault_wireguard_lab_preshared_key | default('') }}"
+    allowed_ips: [10.10.10.1/32]

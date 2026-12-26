@@ -1,0 +1,13 @@
+---
+# Re-activating briefly interrupts the tunnel. Only a real change of the keyfile notifies this.
+- name: Reload NetworkManager connection files
+  ansible.builtin.command:
+    argv: [nmcli, connection, reload]
+  changed_when: true
+  listen: Wireguard connection changed
+
+- name: Re-activate the WireGuard connection
+  ansible.builtin.command:
+    argv: [nmcli, connection, up, "{{ wireguard_connection_uuid }}"]
+  changed_when: true
+  listen: Wireguard connection changed

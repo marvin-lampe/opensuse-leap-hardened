@@ -35,3 +35,13 @@ kernel_mitigations_blocked_modules:
 # a block file made by hand before this role existed
 kernel_mitigations_legacy_files:
   - /etc/modprobe.d/dirtywrap.conf
+
+# wireguard: the VPS end (listens); the home server is not managed here and connects to it.
+# A connection set up by hand keeps its UUID: nmcli -g connection.uuid connection show wg0
+# wireguard_connection_uuid: 00000000-0000-0000-0000-000000000000
+wireguard_address: 10.10.10.1/24
+wireguard_private_key: "{{ vault_wireguard_private_key | default('') }}"
+wireguard_peers:
+  - public_key: "replace-with-the-home-server-public-key="
+    preshared_key: "{{ vault_wireguard_preshared_key | default('') }}"
+    allowed_ips: [10.10.10.2/32]

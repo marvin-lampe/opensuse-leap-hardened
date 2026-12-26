@@ -11,3 +11,6 @@ kernel_mitigations_blocked_modules:
   - name: tls
     reason: "Dirty Wrap, CVE-2026-145930 - remove once the running kernel has the fix"
     cve: CVE-2026-145930
+
+# wireguard: fail the run unless the lab tunnel completes a handshake
+wireguard_verify_handshake: true

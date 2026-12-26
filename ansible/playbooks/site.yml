@@ -10,6 +10,12 @@
     - kernel_mitigations
     - notifications
 
+- name: Tunnel between the VPS and the home server
+  hosts: vps:homeserver
+  become: true
+  roles:
+    - wireguard
+
 - name: Backups (receiving side first, then the sending side)
   hosts: vps:homeserver
   become: true

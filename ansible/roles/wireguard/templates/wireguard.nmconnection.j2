@@ -1,0 +1,43 @@
+[connection]
+id={{ wireguard_interface }}
+uuid={{ wireguard_connection_uuid }}
+type=wireguard
+interface-name={{ wireguard_interface }}
+{% if wireguard_zone | length > 0 %}
+zone={{ wireguard_zone }}
+{% endif %}
+
+[wireguard]
+{% if wireguard_listen_port | int > 0 %}
+listen-port={{ wireguard_listen_port }}
+{% endif %}
+private-key={{ wireguard_private_key }}
+
+{% for peer in wireguard_peers %}
+{% if peer.public_key is defined %}
+[wireguard-peer.{{ peer.public_key }}]
+{% else %}
+[wireguard-peer.{{ hostvars[peer.inventory_host].wireguard_pubkey.stdout }}]
+{% endif %}
+{% if peer.endpoint is defined %}
+endpoint={{ peer.endpoint }}
+{% endif %}
+{% if peer.persistent_keepalive is defined %}
+persistent-keepalive={{ peer.persistent_keepalive }}
+{% endif %}
+{% if peer.preshared_key is defined %}
+preshared-key={{ peer.preshared_key }}
+preshared-key-flags=0
+{% endif %}
+allowed-ips={{ peer.allowed_ips | join(';') }};
+
+{% endfor %}
+[ipv4]
+address1={{ wireguard_address }}
+method=manual
+
+[ipv6]
+addr-gen-mode=default
+method=disabled
+
+[proxy]
