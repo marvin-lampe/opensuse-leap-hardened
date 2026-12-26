@@ -5,3 +5,12 @@ base_admin_tools:
   - btop
 vps_tunnel_interface: wg0
 vps_tunnel_peer: 10.10.10.2
+
+# mail_relay: a relay host that cannot exist. Every part of the role runs (credentials file,
+# map, main.cf); a test mail stays "deferred" with "Host or domain name not found".
+# The real relay is proven on production with a test mail.
+mail_relay_host: "[smtp.lab.invalid]:587"
+mail_relay_user: lab@lab.invalid
+mail_relay_password: "{{ vault_mail_relay_lab_password | default('') }}"
+mail_relay_sender: root@lab.invalid
+mail_relay_myhostname: node1.lab.invalid

@@ -1,0 +1,31 @@
+---
+# Only these keys are managed; everything else in main.cf stays the package default.
+mail_relay_map_type: lmdb
+mail_relay_sasl_file: /etc/postfix/sasl_passwd
+mail_relay_canonical_file: /etc/postfix/sender_canonical
+
+mail_relay_conf_base:
+  inet_interfaces: loopback-only
+  myhostname: "{{ mail_relay_myhostname }}"
+mail_relay_conf_relay:
+  relayhost: "{{ mail_relay_host }}"
+  smtp_sasl_auth_enable: "yes"
+  smtp_sasl_password_maps: "{{ mail_relay_map_type }}:{{ mail_relay_sasl_file }}"
+  smtp_sasl_security_options: noanonymous
+  smtp_tls_security_level: secure
+  smtp_tls_CApath: /etc/ssl/certs
+mail_relay_conf_sender:
+  sender_canonical_maps: "regexp:{{ mail_relay_canonical_file }}"
+
+mail_relay_postfix_conf: >-
+  {{ mail_relay_conf_base
+     | combine(mail_relay_conf_relay if mail_relay_host | length > 0 else {})
+     | combine(mail_relay_conf_sender if mail_relay_sender | length > 0 else {}) }}
+
+# "key = value" lines as postconf prints them, and the keys whose line is missing
+mail_relay_conf_lines: >-
+  {{ mail_relay_postfix_conf | dict2items | map(attribute='key')
+     | zip(mail_relay_postfix_conf | dict2items | map(attribute='value')) | map('join', ' = ') | list }}
+mail_relay_conf_diff: >-
+  {{ mail_relay_conf_lines | difference(mail_relay_postconf.stdout_lines | default([]))
+     | map('regex_replace', ' = .*$', '') | list }}

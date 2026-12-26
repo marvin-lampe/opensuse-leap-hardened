@@ -1,0 +1,6 @@
+# {{ ansible_managed }}
+# Cockpit only on {{ cockpit_localhost_address }}: the empty assignment resets the vendor list.
+# Access: ssh -L {{ cockpit_localhost_port }}:{{ cockpit_localhost_address }}:{{ cockpit_localhost_port }} <host>  ->  https://localhost:{{ cockpit_localhost_port }}
+[Socket]
+ListenStream=
+ListenStream={{ cockpit_localhost_address }}:{{ cockpit_localhost_port }}

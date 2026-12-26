@@ -3,7 +3,7 @@
 The server setup from this repository as code: roles for openSUSE Leap 16 / SLES 16,
 tested on a fresh VM before they touch production.
 
-**Status:** `base`, firewall and SELinux (`suse.linux_system_roles`) and the own roles `sshd_hardening` (the SUSE collection only ships the SSH *client* role), `notifications`, `kernel_mitigations`, `wireguard`, `borg_server` and `borg_client` (with a restore smoke test) are done, and they manage the production server (every run after a `--check --diff`). Next: postfix, cockpit.
+**Status:** `base`, firewall and SELinux (`suse.linux_system_roles`) and the own roles `sshd_hardening` (the SUSE collection only ships the SSH *client* role), `notifications`, `kernel_mitigations`, `wireguard`, `mail_relay`, `cockpit_localhost`, `borg_server` and `borg_client` (with a restore smoke test) are done, and they manage the production server (every run after a `--check --diff`). Next: monitoring.
 
 ## Layout
 
@@ -15,13 +15,15 @@ inventories/lab/               # public lab inventory (libvirt default network)
 inventories/prod.example/      # structure of a real inventory, example values only
 inventories/prod/              # real hosts – not in the repository (.gitignore)
 lab/                           # ctrl from the cloud image (create-vms.sh), targets with Agama (install-vm.sh, agama/)
-playbooks/site.yml             # baseline, then the tunnel, then the backups in both directions
+playbooks/site.yml             # baseline, tunnel, mail relay and web console, backups in both directions
 playbooks/group_vars/vps.yml   # firewall rules, SELinux booleans, tunnel and pattern values shared by every inventory
 roles/base/                    # zypper policy, packages, time, os-update + rebootmgr
 roles/sshd_hardening/          # sshd drop-in, validated before sshd is reloaded
 roles/notifications/           # failure alerts: OnFailure drop-ins, alert and notify scripts
 roles/kernel_mitigations/      # blocked kernel modules as data, e.g. until a fixed kernel arrives
 roles/wireguard/               # one tunnel as a NetworkManager keyfile, keys from the vault
+roles/mail_relay/              # outbound-only postfix on localhost, relay with SMTP AUTH over verified TLS
+roles/cockpit_localhost/       # Cockpit bound to localhost (SSH tunnel), packages via the SUSE role
 roles/borg_server/             # receiving side: restricted user, forced append-only borg serve
 roles/borg_client/             # nightly backup: script, sandboxed units, key generated on the client
 playbooks/restore-test.yml     # back up, extract the newest archive, compare with the live files

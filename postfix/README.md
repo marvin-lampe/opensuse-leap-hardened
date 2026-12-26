@@ -29,3 +29,5 @@ Test:
 echo -e "Subject: test\n\nrelay works" | sudo /usr/sbin/sendmail admin@example.org
 sudo journalctl -u postfix -n 5 --no-pager | grep -E "sent|deferred"
 ```
+
+Managed by the Ansible role [`mail_relay`](../ansible/roles/mail_relay/) since December 2026; this page documents the settings by hand.

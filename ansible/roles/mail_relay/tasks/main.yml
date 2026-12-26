@@ -1,0 +1,78 @@
+---
+- name: Check the relay settings
+  ansible.builtin.assert:
+    that:
+      - mail_relay_myhostname | length > 0
+      - mail_relay_host | length == 0 or mail_relay_user | length > 0
+      - mail_relay_host | length == 0 or mail_relay_password | length > 0
+      - mail_relay_password is not search('[\n\r]')
+    fail_msg: >-
+      With mail_relay_host set, mail_relay_user and mail_relay_password (vault) are needed;
+      mail_relay_myhostname must not be empty.
+    quiet: true
+
+# postmap needs postfix before the SUSE role installs it; cyrus-sasl-plain provides the PLAIN
+# mechanism (without it postfix fails with "No worthy mechs found")
+- name: Install postfix and the SASL PLAIN mechanism
+  community.general.zypper:
+    name: [postfix, cyrus-sasl-plain]
+    state: present
+
+- name: Store the relay credentials (root only)
+  ansible.builtin.copy:
+    content: "{{ mail_relay_host }} {{ mail_relay_user }}:{{ mail_relay_password }}\n"
+    dest: "{{ mail_relay_sasl_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  diff: false
+  when: mail_relay_host | length > 0
+  notify: Rebuild the relay credentials map
+
+- name: Build the credentials map if it is missing
+  ansible.builtin.command:
+    argv: [postmap, "{{ mail_relay_map_type }}:{{ mail_relay_sasl_file }}"]
+    creates: "{{ mail_relay_sasl_file }}.{{ mail_relay_map_type }}"
+  when: mail_relay_host | length > 0
+
+- name: Rewrite every sender to the account's address
+  ansible.builtin.copy:
+    content: "/.+/ {{ mail_relay_sender }}\n"
+    dest: "{{ mail_relay_canonical_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: mail_relay_sender | length > 0
+  notify: Reload postfix for the relay
+
+# The SUSE role is not check-mode safe: its read-only "postconf" is skipped in check mode and
+# returns nothing, so it would report every key (plus a backup and a header) as changed.
+# In check mode this role compares the keys itself; the SUSE role only runs in real runs.
+- name: Read the current postfix settings
+  ansible.builtin.command:
+    argv: [postconf]
+  register: mail_relay_postconf
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Report the keys a real run would change (check mode)
+  ansible.builtin.debug:
+    msg: "postconf would set: {{ mail_relay_conf_diff | join(', ') }}"
+  changed_when: true
+  when:
+    - ansible_check_mode
+    - mail_relay_conf_diff | length > 0
+
+- name: Configure postfix (only the keys of this role; the rest stays the package default)
+  ansible.builtin.include_role:
+    name: suse.linux_system_roles.postfix
+  vars:
+    postfix_conf: "{{ mail_relay_postfix_conf }}"
+    postfix_check: true
+    postfix_backup: true
+    postfix_backup_multiple: false
+    postfix_manage_firewall: false
+    postfix_manage_selinux: false
+  when: not ansible_check_mode

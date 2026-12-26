@@ -1,0 +1,16 @@
+---
+# Outbound-only postfix: listens on localhost and relays everything through a provider
+# (SMTP AUTH over verified TLS). The provider sends the mail, so SPF and DKIM pass.
+
+# Relay as "[smtp.example.org]:587"; empty = no relay (postfix only delivers locally)
+mail_relay_host: ""
+mail_relay_user: ""
+# Secret: the provider's app password (SMTP only), from ansible-vault
+mail_relay_password: ""
+
+# Every sender address is rewritten to this one (providers only accept the account's own
+# addresses); empty = no rewrite
+mail_relay_sender: ""
+
+# Name postfix uses for itself (HELO, Message-ID)
+mail_relay_myhostname: "{{ ansible_facts['fqdn'] }}"

@@ -1,0 +1,6 @@
+---
+- name: Restart the web console socket
+  ansible.builtin.systemd_service:
+    name: cockpit.socket
+    state: restarted
+    daemon_reload: true

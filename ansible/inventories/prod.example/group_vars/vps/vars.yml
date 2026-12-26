@@ -45,3 +45,10 @@ wireguard_peers:
   - public_key: "replace-with-the-home-server-public-key="
     preshared_key: "{{ vault_wireguard_preshared_key | default('') }}"
     allowed_ips: [10.10.10.2/32]
+
+# mail_relay: outbound mail through the provider; the app password (SMTP only) is a secret
+mail_relay_host: "[smtp.provider.example]:587"
+mail_relay_user: user@provider.example
+mail_relay_password: "{{ vault_mail_relay_password | default('') }}"
+mail_relay_sender: admin@example.org
+mail_relay_myhostname: vps.example.org

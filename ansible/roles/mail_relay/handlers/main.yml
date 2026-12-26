@@ -1,0 +1,11 @@
+---
+- name: Rebuild the relay credentials map
+  ansible.builtin.command:
+    argv: [postmap, "{{ mail_relay_map_type }}:{{ mail_relay_sasl_file }}"]
+  changed_when: true
+  notify: Reload postfix for the relay
+
+- name: Reload postfix for the relay
+  ansible.builtin.systemd_service:
+    name: postfix
+    state: reloaded

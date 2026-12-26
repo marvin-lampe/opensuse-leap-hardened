@@ -1,0 +1,57 @@
+---
+- name: Create the socket drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/cockpit.socket.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Own file name: the SUSE role deletes cockpit.socket.d/listen.conf whenever cockpit_port is
+# unset. This file is written first, so the socket is never restarted without the binding.
+- name: Bind the web console to localhost only
+  ansible.builtin.template:
+    src: 50-localhost.conf.j2
+    dest: /etc/systemd/system/cockpit.socket.d/50-localhost.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart the web console socket
+
+- name: Remove packages that change the firewall behind the firewall role's back
+  community.general.zypper:
+    name: "{{ cockpit_localhost_absent_packages }}"
+    state: absent
+
+- name: Install and enable the web console (SUSE role, firewall untouched)
+  ansible.builtin.include_role:
+    name: suse.linux_system_roles.cockpit
+  vars:
+    cockpit_packages: "{{ cockpit_localhost_packages }}"
+    cockpit_enabled: true
+    cockpit_started: true
+    cockpit_manage_firewall: false
+    cockpit_manage_selinux: false
+
+- name: Apply a changed socket now
+  ansible.builtin.meta: flush_handlers
+
+- name: Check where the web console listens
+  ansible.builtin.command:
+    argv: [ss, -Htln, "sport = :{{ cockpit_localhost_port }}"]
+  register: cockpit_localhost_listen
+  changed_when: false
+  check_mode: false
+
+- name: Fail unless the web console listens on localhost only
+  ansible.builtin.assert:
+    that:
+      - cockpit_localhost_listen.stdout_lines | length > 0
+      - >-
+        cockpit_localhost_listen.stdout_lines | map('split') | map(attribute=3) | unique
+        == [cockpit_localhost_address ~ ':' ~ cockpit_localhost_port]
+    fail_msg: >-
+      Port {{ cockpit_localhost_port }} listens on
+      {{ cockpit_localhost_listen.stdout_lines | map('split') | map(attribute=3) | join(', ') or 'nothing' }},
+      expected only {{ cockpit_localhost_address }}.
+    quiet: true

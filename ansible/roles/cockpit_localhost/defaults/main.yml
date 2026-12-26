@@ -1,0 +1,26 @@
+---
+# Cockpit web console, reachable only through an SSH tunnel:
+#   ssh -L 9090:127.0.0.1:9090 <host>  ->  https://localhost:9090
+
+# Explicit list instead of the SUSE role's "default" set, which adds machines, packagekit,
+# podman and subscriptions (the SUSE role always adds cockpit-system and cockpit-ws)
+cockpit_localhost_packages:
+  - cockpit
+  - cockpit-bootloader
+  - cockpit-bridge
+  - cockpit-networkmanager
+  - cockpit-repos
+  - cockpit-selinux
+  - cockpit-snapshots
+  - cockpit-storaged
+  - cockpit-ws-selinux
+
+# Removed on purpose: the posttrans script of cockpit-firewalld (Cockpit's firewall page) runs
+# "firewall-cmd --permanent --add-service=cockpit" on every install AND update. The firewall
+# belongs to the firewall role; the page would only produce drift. Nothing requires the package
+# (cockpit only recommends it, and the base role installs no recommends).
+cockpit_localhost_absent_packages:
+  - cockpit-firewalld
+
+cockpit_localhost_address: 127.0.0.1
+cockpit_localhost_port: 9090

@@ -7,3 +7,5 @@ vault_borg_client_passphrase: replace-with-a-long-random-string
 vault_wireguard_node1_private_key: replace-with-wg-genkey-output
 vault_wireguard_backup1_private_key: replace-with-wg-genkey-output
 vault_wireguard_lab_preshared_key: replace-with-wg-genpsk-output
+# mail_relay (lab only, the relay host does not exist): openssl rand -base64 24
+vault_mail_relay_lab_password: replace-with-a-random-string

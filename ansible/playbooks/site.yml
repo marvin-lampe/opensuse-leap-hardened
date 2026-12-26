@@ -16,6 +16,13 @@
   roles:
     - wireguard
 
+- name: Outbound mail relay and web console
+  hosts: vps
+  become: true
+  roles:
+    - mail_relay
+    - cockpit_localhost
+
 - name: Backups (receiving side first, then the sending side)
   hosts: vps:homeserver
   become: true
