@@ -68,34 +68,43 @@
   loop: "{{ admin_shell_users }}"
   register: admin_shell_getent
 
+- name: Check which admin users already have a .bashrc
+  ansible.builtin.stat:
+    path: "{{ item.ansible_facts.getent_passwd[item.item][4] }}/.bashrc"
+  loop: "{{ admin_shell_getent.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  register: admin_shell_bashrc
+
 # Only these two lines of .bashrc are managed; everything else in the file stays the user's.
+# Owner, group and mode only for a new file: an existing .bashrc keeps its permissions (e.g. 0640).
 - name: Load ble.sh at the start of .bashrc (interactive shells only)
   ansible.builtin.lineinfile:
-    path: "{{ item.ansible_facts.getent_passwd[item.item][4] }}/.bashrc"
+    path: "{{ item.item.ansible_facts.getent_passwd[item.item.item][4] }}/.bashrc"
     regexp: '^\[\[ \$- == \*i\* \]\] && source -- .*/ble\.sh --attach=none$'
     line: "[[ $- == *i* ]] && source -- {{ admin_shell_blesh_script }} --attach=none"
     insertbefore: BOF
     create: true
-    owner: "{{ item.item }}"
-    group: "{{ item.ansible_facts.getent_passwd[item.item][2] }}"
-    mode: "0644"
-  loop: "{{ admin_shell_getent.results }}"
+    owner: "{{ omit if item.stat.exists else item.item.item }}"
+    group: "{{ omit if item.stat.exists else item.item.ansible_facts.getent_passwd[item.item.item][2] }}"
+    mode: "{{ omit if item.stat.exists else '0644' }}"
+  loop: "{{ admin_shell_bashrc.results }}"
   loop_control:
-    label: "{{ item.item }}"
+    label: "{{ item.item.item }}"
 
 - name: Attach ble.sh at the end of .bashrc
   ansible.builtin.lineinfile:
-    path: "{{ item.ansible_facts.getent_passwd[item.item][4] }}/.bashrc"
+    path: "{{ item.item.ansible_facts.getent_passwd[item.item.item][4] }}/.bashrc"
     regexp: '^\[\[ ! \$\{BLE_VERSION-\} \]\] \|\| ble-attach$'
     line: "[[ ! ${BLE_VERSION-} ]] || ble-attach"
     insertafter: EOF
     create: true                  # in check mode the file from the task before does not exist yet
-    owner: "{{ item.item }}"
-    group: "{{ item.ansible_facts.getent_passwd[item.item][2] }}"
-    mode: "0644"
-  loop: "{{ admin_shell_getent.results }}"
+    owner: "{{ omit if item.stat.exists else item.item.item }}"
+    group: "{{ omit if item.stat.exists else item.item.ansible_facts.getent_passwd[item.item.item][2] }}"
+    mode: "{{ omit if item.stat.exists else '0644' }}"
+  loop: "{{ admin_shell_bashrc.results }}"
   loop_control:
-    label: "{{ item.item }}"
+    label: "{{ item.item.item }}"
 
 - name: Remove ble.sh copies and other leftovers of the manual setup
   ansible.builtin.file:
