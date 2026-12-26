@@ -17,6 +17,17 @@
       public_key or inventory_host; keys are 44 characters of base64.
     quiet: true
 
+- name: Check that peers managed in the same run are part of it (not left out by --limit)
+  ansible.builtin.assert:
+    that:
+      - wireguard_peers_in_run | difference(ansible_play_hosts_all) | length == 0
+    fail_msg: >-
+      Peer(s) {{ wireguard_peers_in_run | difference(ansible_play_hosts_all) | join(", ") }} must be part
+      of this run: the keyfile needs their public key. Run without --limit, or include them.
+    quiet: true
+  vars:
+    wireguard_peers_in_run: "{{ wireguard_peers | selectattr('inventory_host', 'defined') | map(attribute='inventory_host') | list }}"
+
 - name: Install the WireGuard tools (wg, for keys and status)
   community.general.zypper:
     name: wireguard-tools

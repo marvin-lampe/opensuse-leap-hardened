@@ -1,13 +1,23 @@
 ---
-# Re-activating briefly interrupts the tunnel. Only a real change of the keyfile notifies this.
+# Re-activating briefly interrupts the tunnel, and the tunnel is often the path this run uses.
+# So nmcli is started detached (async, no polling) and the run then waits until the host
+# answers again. Only a real change of the keyfile notifies these handlers.
 - name: Reload NetworkManager connection files
   ansible.builtin.command:
     argv: [nmcli, connection, reload]
   changed_when: true
   listen: Wireguard connection changed
 
-- name: Re-activate the WireGuard connection
+- name: Re-activate the WireGuard connection (detached)
   ansible.builtin.command:
     argv: [nmcli, connection, up, "{{ wireguard_connection_uuid }}"]
+  async: 30
+  poll: 0
   changed_when: true
+  listen: Wireguard connection changed
+
+- name: Wait until the host is reachable again
+  ansible.builtin.wait_for_connection:
+    delay: 5
+    timeout: 60
   listen: Wireguard connection changed

@@ -13,14 +13,19 @@ One WireGuard tunnel as a NetworkManager connection:
   key back and the peer needs no change
 - the connection is re-activated only when the keyfile really changes. The tunnel is often the path
   the run itself uses (production goes through a bastion and this tunnel), so a re-activation would
-  cut it briefly. There is no "managed by Ansible" header in the file for the same reason: a hand-made
-  connection with the same content stays unchanged, byte for byte
+  cut it briefly: `nmcli connection up` is started detached (`async`, `poll: 0`) and the run then waits
+  until the host answers again (`wait_for_connection`). The activation check afterwards catches a
+  connection that did not come up. For the same reason there is no "managed by Ansible" header in
+  the file: a hand-made connection with the same content stays unchanged, byte for byte
 - keep the UUID of an existing connection (`wireguard_connection_uuid`); otherwise it is derived
   from host and interface
+- peers given as `inventory_host` must be part of the run: with `--limit` the role stops with a clear
+  message instead of a template error (it needs their public key from the same run)
 - `wireguard_legacy_files` removes files of a manual setup (e.g. a key written by `wg genkey`)
   after the keyfile is in place
 - firewall rules stay in the firewall role: port in `public`, tunnel interface in `drop`, single
-  exceptions as rich rules (`playbooks/group_vars/vps.yml`)
+  exceptions as rich rules (`playbooks/group_vars/vps.yml`); port and zone come from the same
+  variables there (`wireguard_listen_port`, `vps_tunnel_zone`), so both sides cannot drift apart
 
 Lab: `node1` listens like the VPS, `backup1` connects like the home server (endpoint, keepalive).
 `wireguard_verify_handshake` fails the run unless every peer completes a handshake within 30 seconds.

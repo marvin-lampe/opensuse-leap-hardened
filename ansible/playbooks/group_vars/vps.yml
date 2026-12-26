@@ -3,11 +3,14 @@
 # group_vars, so inventories only set what differs: vps_tunnel_interface,
 # vps_tunnel_peer (plus timezone, reboot window, admin tools).
 
+# Zone of the tunnel interface: used by the wireguard role (NetworkManager) and the firewall rules below.
+vps_tunnel_zone: drop
+
 # wireguard – the VPS end of the tunnel listens; the home server connects to it.
 # The firewall rule below opens the same port.
 wireguard_interface: "{{ vps_tunnel_interface }}"
 wireguard_listen_port: 51820
-wireguard_zone: drop
+wireguard_zone: "{{ vps_tunnel_zone }}"
 
 # suse.linux_system_roles.firewall – explicit rules, no "previous: replaced"
 # (a reset would briefly reject new connections on a production web server)
@@ -22,10 +25,10 @@ firewall:
     zone: public
     state: disabled
   - interface: "{{ vps_tunnel_interface }}"
-    zone: drop
+    zone: "{{ vps_tunnel_zone }}"
     state: enabled
   - rich_rule: 'rule family="ipv4" source address="{{ vps_tunnel_peer }}/32" service name="ssh" accept'
-    zone: drop
+    zone: "{{ vps_tunnel_zone }}"
     state: enabled
 
 # suse.linux_system_roles.selinux – additive (no *_purge): changes made by packages stay.
