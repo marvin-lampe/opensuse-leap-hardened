@@ -1,0 +1,22 @@
+---
+# Shell and editor for the admin users: ble.sh (pinned, system-wide), Neovim from the official
+# release (kept current by a weekly timer) and an optional Neovim configuration.
+
+# Login names, root included explicitly, e.g. [admin, root]
+admin_shell_users: []
+
+# ble.sh (Bash Line Editor), built from git at a fixed commit and installed once for all users.
+# Update: change the commit here, the role rebuilds.
+admin_shell_blesh_repo: https://github.com/akinomyoga/ble.sh.git
+admin_shell_blesh_version: 152942758f567e51fd17bdc7b3783d27b3c476aa
+admin_shell_blesh_prefix: /usr/local          # -> /usr/local/share/blesh/ble.sh
+
+# Directory on the control node with the Neovim configuration (init.vim or init.lua, plus the
+# plugin lock file, e.g. nvim-pack-lock.json); copied to ~/.config/nvim of every admin user.
+# Empty = no configuration managed.
+admin_shell_nvim_config_dir: ""
+
+admin_shell_nvim_update_on_calendar: weekly
+
+# Paths left over from a manual setup, e.g. a per-user ble.sh copy replaced by the system-wide one
+admin_shell_legacy_paths: []

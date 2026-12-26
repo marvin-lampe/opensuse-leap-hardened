@@ -1,0 +1,6 @@
+---
+- name: Reload systemd and restart the nvim-update timer
+  ansible.builtin.systemd_service:
+    name: nvim-update.timer
+    state: restarted
+    daemon_reload: true

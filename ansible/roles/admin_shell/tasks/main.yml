@@ -1,0 +1,127 @@
+---
+- name: Install the tools for ble.sh and nvim-update
+  community.general.zypper:
+    name: "{{ admin_shell_packages }}"
+    state: present
+
+# Neovim: official release (LuaJIT build) into /opt, checked against the sha256 digest that
+# GitHub publishes; /usr/local/bin/nvim points to the current version, the previous one is kept.
+- name: Install nvim-update
+  ansible.builtin.copy:
+    src: nvim-update
+    dest: /usr/local/sbin/nvim-update
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the nvim-update service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - nvim-update.service
+    - nvim-update.timer
+  notify: Reload systemd and restart the nvim-update timer
+
+- name: Install Neovim if it is missing (afterwards the timer keeps it current)
+  ansible.builtin.command:
+    argv: [/usr/local/sbin/nvim-update]
+    creates: /usr/local/bin/nvim
+
+- name: Enable the weekly Neovim update
+  ansible.builtin.systemd_service:
+    name: nvim-update.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  ignore_errors: "{{ ansible_check_mode }}"
+
+# ble.sh: one pinned build for all admin users. A user who cannot write to the install directory
+# gets ble.sh's cache in ~/.cache/blesh.
+- name: Fetch ble.sh at the pinned commit
+  ansible.builtin.git:
+    repo: "{{ admin_shell_blesh_repo }}"
+    dest: "{{ admin_shell_blesh_src }}"
+    version: "{{ admin_shell_blesh_version }}"
+    recursive: true
+    track_submodules: false
+  register: admin_shell_blesh_git
+
+- name: Check whether ble.sh is installed
+  ansible.builtin.stat:
+    path: "{{ admin_shell_blesh_script }}"
+  register: admin_shell_blesh_installed
+
+- name: Build and install ble.sh
+  ansible.builtin.command:
+    argv: [make, -C, "{{ admin_shell_blesh_src }}", install, "PREFIX={{ admin_shell_blesh_prefix }}"]
+  changed_when: true
+  when: admin_shell_blesh_git is changed or not admin_shell_blesh_installed.stat.exists
+
+- name: Look up the admin users' home directories
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ item }}"
+  loop: "{{ admin_shell_users }}"
+  register: admin_shell_getent
+
+# Only these two lines of .bashrc are managed; everything else in the file stays the user's.
+- name: Load ble.sh at the start of .bashrc (interactive shells only)
+  ansible.builtin.lineinfile:
+    path: "{{ item.ansible_facts.getent_passwd[item.item][4] }}/.bashrc"
+    regexp: '^\[\[ \$- == \*i\* \]\] && source -- .*/ble\.sh --attach=none$'
+    line: "[[ $- == *i* ]] && source -- {{ admin_shell_blesh_script }} --attach=none"
+    insertbefore: BOF
+    create: true
+    owner: "{{ item.item }}"
+    group: "{{ item.ansible_facts.getent_passwd[item.item][2] }}"
+    mode: "0644"
+  loop: "{{ admin_shell_getent.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Attach ble.sh at the end of .bashrc
+  ansible.builtin.lineinfile:
+    path: "{{ item.ansible_facts.getent_passwd[item.item][4] }}/.bashrc"
+    regexp: '^\[\[ ! \$\{BLE_VERSION-\} \]\] \|\| ble-attach$'
+    line: "[[ ! ${BLE_VERSION-} ]] || ble-attach"
+    insertafter: EOF
+  loop: "{{ admin_shell_getent.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Remove ble.sh copies and other leftovers of the manual setup
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ admin_shell_legacy_paths }}"
+
+- name: Create ~/.config/nvim
+  ansible.builtin.file:
+    path: "{{ item.ansible_facts.getent_passwd[item.item][4] }}/.config/nvim"
+    state: directory
+    owner: "{{ item.item }}"
+    group: "{{ item.ansible_facts.getent_passwd[item.item][2] }}"
+    mode: "0755"
+  loop: "{{ admin_shell_getent.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: admin_shell_nvim_config_dir | length > 0
+
+# With a plugin lock file (vim.pack: nvim-pack-lock.json), Neovim installs the plugins in the
+# locked versions on its first start.
+- name: Copy the Neovim configuration
+  ansible.builtin.copy:
+    src: "{{ admin_shell_nvim_config_dir }}/"
+    dest: "{{ item.ansible_facts.getent_passwd[item.item][4] }}/.config/nvim/"
+    owner: "{{ item.item }}"
+    group: "{{ item.ansible_facts.getent_passwd[item.item][2] }}"
+    mode: "0644"
+    directory_mode: "0755"
+  loop: "{{ admin_shell_getent.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: admin_shell_nvim_config_dir | length > 0

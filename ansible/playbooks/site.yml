@@ -35,3 +35,9 @@
   become: true
   roles:
     - monitoring
+
+- name: Admin shell (ble.sh, Neovim)
+  hosts: vps
+  become: true
+  roles:
+    - admin_shell

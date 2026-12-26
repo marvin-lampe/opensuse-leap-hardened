@@ -1,0 +1,13 @@
+[Unit]
+Description=Update Neovim from official GitHub release
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nvim-update
+ProtectSystem=strict
+ReadWritePaths=/opt /usr/local/bin
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes

@@ -1,8 +1,7 @@
 ---
 base_timezone: Europe/Berlin
 base_admin_tools:
-  - neovim
-  - btop
+  - btop                 # Neovim comes from the official release (role admin_shell), not from the repositories
 vps_tunnel_interface: wg0
 vps_tunnel_peer: 10.10.10.2
 
@@ -14,3 +13,7 @@ mail_relay_user: lab@lab.invalid
 mail_relay_password: "{{ vault_mail_relay_lab_password | default('') }}"
 mail_relay_sender: root@lab.invalid
 mail_relay_myhostname: node1.lab.invalid
+
+# admin_shell: ble.sh and Neovim for the lab's admin users, a small sample configuration
+admin_shell_users: [ansible, root]
+admin_shell_nvim_config_dir: "{{ inventory_dir }}/files/nvim"

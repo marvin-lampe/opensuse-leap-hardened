@@ -1,0 +1,25 @@
+#!/bin/bash
+# nvim-update — install latest official Neovim (LuaJIT build) into /opt, verified
+set -euo pipefail
+API=https://api.github.com/repos/neovim/neovim/releases/latest
+ASSET=nvim-linux-x86_64.tar.gz
+
+json=$(curl -fsSL "$API")
+tag=$(jq -r .tag_name <<<"$json")
+url=$(jq -r --arg a "$ASSET" '.assets[]|select(.name==$a).browser_download_url' <<<"$json")
+sum=$(jq -r --arg a "$ASSET" '.assets[]|select(.name==$a).digest' <<<"$json"); sum=${sum#sha256:}
+cur=$(/usr/local/bin/nvim --version 2>/dev/null | head -1 | awk '{print $2}' || true)
+
+[[ $tag == "$cur" ]] && { echo "nvim $cur is current"; exit 0; }
+[[ ${1-} == --check ]] && { echo "update available: $cur -> $tag"; exit 0; }
+[[ $sum =~ ^[0-9a-f]{64}$ ]] || { echo "no sha256 digest from GitHub, aborting" >&2; exit 1; }
+
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+curl -fsSL -o "$tmp/$ASSET" "$url"
+echo "$sum  $tmp/$ASSET" | sha256sum -c --quiet
+mkdir -p "/opt/nvim-$tag"
+tar -C "/opt/nvim-$tag" --strip-components=1 -xzf "$tmp/$ASSET"
+grep -q LuaJIT <<<"$("/opt/nvim-$tag/bin/nvim" --version)"   # no pipe: grep -q + pipefail can fail on SIGPIPE
+ln -sfn "/opt/nvim-$tag/bin/nvim" /usr/local/bin/nvim
+ls -d /opt/nvim-v* | sort -V | head -n -2 | xargs -r rm -rf   # keep current + previous
+echo "nvim updated: $cur -> $tag"

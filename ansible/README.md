@@ -3,7 +3,7 @@
 The server setup from this repository as code: roles for openSUSE Leap 16 / SLES 16,
 tested on a fresh VM before they touch production.
 
-**Status:** `base`, firewall and SELinux (`suse.linux_system_roles`) and the own roles `sshd_hardening` (the SUSE collection only ships the SSH *client* role), `notifications`, `kernel_mitigations`, `wireguard`, `mail_relay`, `cockpit_localhost`, `borg_server`, `borg_client` (with a restore smoke test) and `monitoring` are done, and they manage the production server (every run after a `--check --diff`). Next: the web stack.
+**Status:** `base`, firewall and SELinux (`suse.linux_system_roles`) and the own roles `sshd_hardening` (the SUSE collection only ships the SSH *client* role), `notifications`, `kernel_mitigations`, `wireguard`, `mail_relay`, `cockpit_localhost`, `borg_server`, `borg_client` (with a restore smoke test), `monitoring` and `admin_shell` are done, and they manage the production server (every run after a `--check --diff`). Next: the web stack.
 
 ## Layout
 
@@ -15,7 +15,7 @@ inventories/lab/               # public lab inventory (libvirt default network)
 inventories/prod.example/      # structure of a real inventory, example values only
 inventories/prod/              # real hosts – not in the repository (.gitignore)
 lab/                           # ctrl from the cloud image (create-vms.sh), targets with Agama (install-vm.sh, agama/)
-playbooks/site.yml             # baseline, tunnel, mail relay and web console, backups in both directions, monitoring
+playbooks/site.yml             # baseline, tunnel, mail relay and web console, backups in both directions, monitoring, admin shell
 playbooks/group_vars/vps.yml   # firewall rules, SELinux booleans, tunnel and pattern values shared by every inventory
 roles/base/                    # zypper policy, packages, time, os-update + rebootmgr
 roles/sshd_hardening/          # sshd drop-in, validated before sshd is reloaded
@@ -25,6 +25,7 @@ roles/wireguard/               # one tunnel as a NetworkManager keyfile, keys fr
 roles/mail_relay/              # outbound-only postfix on localhost, relay with SMTP AUTH over verified TLS
 roles/cockpit_localhost/       # Cockpit bound to localhost (SSH tunnel), packages via the SUSE role
 roles/monitoring/              # morning report and a debounced home server watcher, sandboxed timers
+roles/admin_shell/             # ble.sh pinned and system-wide, Neovim from the release with a weekly verified update
 roles/borg_server/             # receiving side: restricted user, forced append-only borg serve
 roles/borg_client/             # nightly backup: script, sandboxed units, key generated on the client
 playbooks/restore-test.yml     # back up, extract the newest archive, compare with the live files

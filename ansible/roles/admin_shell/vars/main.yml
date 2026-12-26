@@ -1,0 +1,4 @@
+---
+admin_shell_blesh_src: /usr/local/src/ble.sh
+admin_shell_blesh_script: "{{ admin_shell_blesh_prefix }}/share/blesh/ble.sh"
+admin_shell_packages: [git, make, gawk, jq, curl]
