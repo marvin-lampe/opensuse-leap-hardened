@@ -31,3 +31,10 @@ base_snapper_units:
 base_reboot_strategy: maint-window
 base_reboot_window_start: "*-*-* 03:30:00"
 base_reboot_window_duration: "01:00"
+
+# Patterns to install on top of the installation (e.g. ones the offline installer medium lacks)
+base_patterns: []
+
+# Also install x86_64_v3 (libraries built for x86-64-v3) where the CPU supports that level;
+# checked on each host, not assumed
+base_cpu_level_pattern: true

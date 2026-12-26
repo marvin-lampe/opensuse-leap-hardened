@@ -14,7 +14,7 @@ collections/requirements.yml   # documents the collections used; on ctrl they co
 inventories/lab/               # public lab inventory (libvirt default network)
 inventories/prod.example/      # structure of a real inventory, example values only
 inventories/prod/              # real hosts – not in the repository (.gitignore)
-lab/                           # cloud-init seed examples + VM creation script
+lab/                           # ctrl from the cloud image (create-vms.sh), targets with Agama (install-vm.sh, agama/)
 playbooks/site.yml             # base, firewall, selinux, sshd_hardening, notifications
 playbooks/group_vars/vps.yml   # firewall rules and SELinux booleans shared by every inventory
 roles/base/                    # zypper policy, packages, time, os-update + rebootmgr
@@ -24,26 +24,50 @@ roles/kernel_mitigations/      # blocked kernel modules as data, e.g. until a fi
 roles/borg_server/             # receiving side: restricted user, forced append-only borg serve
 roles/borg_client/             # nightly backup: script, sandboxed units, key generated on the client
 playbooks/restore-test.yml     # back up, extract the newest archive, compare with the live files
-playbooks/lab-prepare.yml      # lab only: production kernel flavour and patch level before the snapshot
+playbooks/lab-prepare.yml      # lab only: current patch level before the snapshot
 ```
 
 ## Lab
 
-Two KVM/libvirt VMs from the openSUSE Leap 16.1 Minimal VM (Cloud) image,
-provisioned with cloud-init from a NoCloud seed ISO (`lab/create-vms.sh`):
+Three KVM/libvirt VMs:
 
-- `ctrl` – control node: `ansible`, `ansible-lint` and `ansible-linux-system-roles`
+- `ctrl` – control node from the openSUSE Leap 16.1 Minimal VM (Cloud) image, provisioned with
+  cloud-init (`lab/create-vms.sh`): `ansible`, `ansible-lint` and `ansible-linux-system-roles`
   from the Leap 16.1 repositories
-- `node1` – target, reset to a snapshot taken right after cloud-init before every full test
+- `node1` – target, plays the VPS
 - `backup1` – second target, plays the home server: backups run in both directions between `node1` and `backup1`
 
-Ansible connects as a dedicated `ansible` user with its own key and sudo;
-host keys are verified, not ignored.
+The targets are installed **like the production server**: from the Leap 16.1 installer ISO with
+Agama, unattended from a profile (`lab/install-vm.sh`, `lab/agama/profile.json.example`). That gives
+Agama's default storage proposal (Btrfs with subvolumes and snapper, swap), the full `kernel-default`,
+NetworkManager, SELinux enforcing and no cloud-init. A cloud image differs in exactly these places
+(its `kernel-default-base` lacks modules such as `tls`, no Btrfs/snapper, cloud-init), and a test is
+only evidence where it matches production. The same profile is the first step of a disaster recovery:
+fresh server from the profile, `site.yml`, restore from borg.
 
-After the first boot, once SSH works (cloud-init done), on the libvirt host:
+Ansible connects as a dedicated `ansible` user with its own key; host keys are verified, not ignored.
+
+Install a target on the libvirt host, as your user (the MAC address keeps the DHCP reservation):
 
 ```
-virsh net-update default add ip-dhcp-host "<host mac='…' name='node1' ip='…'/>" --live --config   # per VM, keeps addresses stable
+cp lab/agama/profile.json.example lab/agama/profile.json && chmod 600 lab/agama/profile.json   # git-ignored
+k=$(cat ~/.ssh/ansible_lab.pub); h=$(openssl passwd -6 "$(openssl rand -base64 24)")        # random password: key login only
+sed -i -e "s|@SSH_PUBLIC_KEY@|$k|" -e "s|@PASSWORD_HASH@|$h|" lab/agama/profile.json
+lab/install-vm.sh node1 52:54:00:…      # about 6 minutes; the VM powers off when done
+virsh net-update default add ip-dhcp-host "<host mac='…' name='node1' ip='…'/>" --live --config   # once per VM
+```
+
+`install-vm.sh` puts the profile on a small second CD-ROM labelled `AGAMA`
+(`inst.auto=label://AGAMA/profile.json`, no network service on the host), boots the installer kernel
+with `inst.finish=poweroff`, prints a one-time root password for the installer's live system (SSH or
+web UI, for debugging), and afterwards ejects both CD-ROMs and deletes the profile ISO. The offline medium lacks the `documentation` pattern: patterns the installer cannot
+provide come from `base_patterns` (role `base`).
+
+After the control node setup below: bring the targets to the current patch level, then take the
+snapshot while the VM is shut off:
+
+```
+ansible-playbook playbooks/lab-prepare.yml             # refuses to run against any other inventory
 virsh shutdown node1; sleep 30; virsh domstate node1   # "virsh shutdown" only asks the VM to shut down: wait for "shut off"
 virsh snapshot-create-as node1 fresh                   # while shut off: a revert then boots with the host's clock
 virsh snapshot-revert node1 fresh && virsh start node1        # clean state for every full test
@@ -58,7 +82,7 @@ sudo zypper in ansible ansible-lint ansible-linux-system-roles git
 # put the lab key at ~/.ssh/ansible_lab, then for every target:
 k=$(mktemp)                        # private temp file (0600), not a fixed name in /tmp
 ssh-keyscan -t ed25519 node1 > "$k"            # then the same for backup1
-ssh-keygen -lf "$k"                # compare with the fingerprint seen on the libvirt host's console or first login
+ssh-keygen -lf "$k"                # compare with ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub on the VM's console
 cat "$k" >> ~/.ssh/known_hosts && rm "$k"
 cd <clone>/ansible && ansible all -m ping
 ```
@@ -73,18 +97,19 @@ cd inventories/lab/group_vars/all && cp vault.yml.example vault.yml && vi vault.
 ansible-vault encrypt --encrypt-vault-id lab vault.yml
 ```
 
-Before the first `fresh` snapshot, give the test VMs the production kernel and patch level
-(the cloud image ships `kernel-default-base`, a subset without modules such as `tls`):
+Gotchas on the libvirt host:
 
-```
-ansible-playbook playbooks/lab-prepare.yml      # refuses to run against any other inventory
-# then on the libvirt host, per VM:
-virsh shutdown node1; sleep 30; virsh domstate node1                 # must say "shut off" before the snapshot
-virsh snapshot-delete node1 fresh && virsh snapshot-create-as node1 fresh
-```
+- Docker sets the iptables FORWARD policy to DROP: the VMs get DHCP but no internet.
+  Allow `virbr0` in the `DOCKER-USER` chain.
+- NetworkManager: switching networking off (applet toggle, `nmcli networking off`) removes the
+  addresses of bridges it only observes (`virbr0`, `docker0`), and switching it on does not restore
+  them; the VMs then get no DHCP ("DHCP packet received on virbr0 which has no address").
+  Keep NetworkManager away from them in `/etc/NetworkManager/conf.d/90-unmanaged-virt.conf`:
 
-Gotcha: if Docker runs on the libvirt host, it sets the iptables FORWARD policy to
-DROP and the VMs get DHCP but no internet. Allow `virbr0` in the `DOCKER-USER` chain.
+  ```
+  [keyfile]
+  unmanaged-devices=interface-name:virbr*;interface-name:vnet*;interface-name:docker*;interface-name:br-*;interface-name:veth*
+  ```
 
 ## Test loop
 

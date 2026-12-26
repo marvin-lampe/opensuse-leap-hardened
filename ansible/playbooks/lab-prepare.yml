@@ -1,8 +1,8 @@
 ---
-# Lab only: make the test VMs comparable to production before the "fresh" snapshot.
-# The cloud image ships kernel-default-base, a subset without modules such as tls;
-# the production server runs the full kernel-default.
-- name: Lab only - production kernel flavour and current patch level
+# Lab only: bring freshly installed test VMs to the current patch level before the "fresh" snapshot.
+# (Until December 2026 this also replaced the cloud image's kernel-default-base; the targets are now
+# installed with Agama and come with the full kernel-default, like production.)
+- name: Lab only - current patch level
   hosts: all
   become: true
   tasks:
@@ -13,24 +13,14 @@
         fail_msg: lab-prepare.yml only runs against the lab inventory.
         quiet: true
 
-    - name: Replace the slim kernel with the full one
-      community.general.zypper:
-        name:
-          - kernel-default
-          - -kernel-default-base
-        state: present
-      register: lab_prepare_kernel
-
     - name: Update all packages
       community.general.zypper:
         name: "*"
         state: latest
-      register: lab_prepare_update
+      notify: Reboot into a new kernel or libraries
 
-    - name: Reboot into the new kernel
-      ansible.builtin.reboot:
-        reboot_timeout: 600
-      when: lab_prepare_kernel is changed or lab_prepare_update is changed
+    - name: Reboot now if the update needs it
+      ansible.builtin.meta: flush_handlers
 
     - name: Read the running kernel
       ansible.builtin.command: uname -r
@@ -40,3 +30,8 @@
     - name: Show the running kernel
       ansible.builtin.debug:
         msg: "{{ inventory_hostname }}: {{ lab_prepare_uname.stdout }}"
+
+  handlers:
+    - name: Reboot into a new kernel or libraries
+      ansible.builtin.reboot:
+        reboot_timeout: 600

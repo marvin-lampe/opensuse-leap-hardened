@@ -3,3 +3,4 @@ inventories/prod/
 .vault-pass*
 lab/seed/*.yaml
 vault.yml
+lab/agama/profile.json

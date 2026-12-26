@@ -1,0 +1,23 @@
+{
+  "product": { "id": "openSUSE_Leap" },
+  "l10n": { "locale": "en_US.UTF-8", "keymap": "de", "timezone": "Europe/Berlin" },
+  "software": { "patterns": { "add": ["selinux", "sw_management"] } },
+  "storage": { "drives": [ { "partitions": [ { "generate": "default" } ] } ] },
+  "hostname": { "static": "@HOSTNAME@" },
+  "user": {
+    "fullName": "Ansible",
+    "userName": "ansible",
+    "hashedPassword": true,
+    "password": "@PASSWORD_HASH@",
+    "sshPublicKey": "@SSH_PUBLIC_KEY@"
+  },
+  "scripts": {
+    "post": [
+      {
+        "name": "lab-ansible-sudo",
+        "chroot": true,
+        "content": "#!/bin/bash\n# Lab only: the lab inventory has no become password (production: sudo with password from the vault)\nset -e\nprintf 'ansible ALL=(ALL:ALL) NOPASSWD: ALL\\n' > /etc/sudoers.d/50-ansible-lab\nchmod 440 /etc/sudoers.d/50-ansible-lab\nvisudo -cf /etc/sudoers.d/50-ansible-lab\nsystemctl enable sshd.service\n"
+      }
+    ]
+  }
+}

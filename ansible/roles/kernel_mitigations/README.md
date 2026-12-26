@@ -14,4 +14,5 @@ Mitigations are data: closing one is a one-line inventory change, not a code cha
 Current entry: `tls` for "Dirty Wrap" (CVE-2026-145930), see [`kernel/`](../../../kernel/).
 
 Testing: the cloud image's `kernel-default-base` has no `tls` module, so a lab test would
-prove nothing. `playbooks/lab-prepare.yml` installs the full `kernel-default`, as on production.
+prove nothing. The lab targets are therefore installed from the Leap installer ISO with the full
+`kernel-default`, as on production (`lab/install-vm.sh`).

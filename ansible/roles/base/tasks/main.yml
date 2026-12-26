@@ -24,6 +24,27 @@
     name: "{{ base_packages + base_admin_tools }}"
     state: present
 
+- name: Check which x86-64 levels the CPU supports
+  ansible.builtin.command: /usr/lib64/ld-linux-x86-64.so.2 --help
+  register: base_ld_help
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - base_cpu_level_pattern | bool
+    - ansible_facts.architecture == 'x86_64'
+
+- name: Install additional patterns
+  community.general.zypper:
+    name: "{{ base_patterns_all }}"
+    type: pattern
+    state: present
+  vars:
+    base_patterns_all: >-
+      {{ base_patterns + (['x86_64_v3']
+         if (base_ld_help.stdout | default('')) is search('x86-64-v3 [(]supported') else []) }}
+  when: base_patterns_all | length > 0
+
 - name: Set timezone
   community.general.timezone:
     name: "{{ base_timezone }}"
