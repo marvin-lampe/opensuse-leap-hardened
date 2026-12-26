@@ -45,3 +45,9 @@ notifications_on_failure_units:
   - mariadb.service
   - valkey@nextcloud.service
   - nextcloud-cron.service
+
+# patterns the installer medium may not provide (the Leap 16.1 offline ISO lacks documentation);
+# x86_64_v3 is added by the base role where the CPU supports x86-64-v3.
+# Playbook group_vars override inventory group_vars: a site-specific list goes into host_vars.
+base_patterns:
+  - documentation

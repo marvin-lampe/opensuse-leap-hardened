@@ -35,8 +35,3 @@ kernel_mitigations_blocked_modules:
 # a block file made by hand before this role existed
 kernel_mitigations_legacy_files:
   - /etc/modprobe.d/dirtywrap.conf
-
-# patterns the installer medium may not provide (the Leap 16.1 offline ISO lacks documentation);
-# x86_64_v3 is added by the base role where the CPU supports x86-64-v3
-base_patterns:
-  - documentation

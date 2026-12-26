@@ -11,8 +11,3 @@ kernel_mitigations_blocked_modules:
   - name: tls
     reason: "Dirty Wrap, CVE-2026-145930 - remove once the running kernel has the fix"
     cve: CVE-2026-145930
-
-# patterns of the production server that the offline installer medium does not provide
-# (x86_64_v3 is added by the base role where the CPU supports x86-64-v3)
-base_patterns:
-  - documentation
