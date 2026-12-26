@@ -89,6 +89,10 @@
     regexp: '^\[\[ ! \$\{BLE_VERSION-\} \]\] \|\| ble-attach$'
     line: "[[ ! ${BLE_VERSION-} ]] || ble-attach"
     insertafter: EOF
+    create: true                  # in check mode the file from the task before does not exist yet
+    owner: "{{ item.item }}"
+    group: "{{ item.ansible_facts.getent_passwd[item.item][2] }}"
+    mode: "0644"
   loop: "{{ admin_shell_getent.results }}"
   loop_control:
     label: "{{ item.item }}"
