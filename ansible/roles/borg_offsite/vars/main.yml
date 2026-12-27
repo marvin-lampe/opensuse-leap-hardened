@@ -1,0 +1,8 @@
+---
+# Internal: name of the off-site location in known_hosts ("[host]:port" unless port 22)
+borg_offsite_known_hosts_name: >-
+  {{ borg_offsite_server_address if borg_offsite_server_port | int == 22
+     else '[' ~ borg_offsite_server_address ~ ']:' ~ borg_offsite_server_port }}
+# Internal: the authorized_keys options on the off-site location
+borg_offsite_key_options: >-
+  command="/usr/bin/borg serve --append-only --restrict-to-path {{ borg_offsite_repo_path }}",restrict,from="{{ borg_offsite_client_address }}"

@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  author: marvin-lampe
+  description: Second borg copy to an off-site location that is only switched on now and then (append-only, no prune)
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: opensuse
+      versions:
+        - all
+    - name: SLES
+      versions:
+        - all
+dependencies: []

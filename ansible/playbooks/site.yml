@@ -41,6 +41,12 @@
   roles:
     - borg_server
     - borg_client
+  tasks:
+    # third copy: only where an off-site location is configured (after borg_client: same passphrase file)
+    - name: Off-site copy
+      ansible.builtin.include_role:
+        name: borg_offsite
+      when: borg_offsite_server_address | default('') | length > 0
 
 - name: Monitoring (morning report, home server watcher)
   hosts: vps

@@ -19,3 +19,11 @@ borg_client_mariadb_dump: true
 # restore test (playbooks/restore.yml -e restore_target=node1): node1's own repository on backup1,
 # through the ssh alias the role borg_client wrote (path = its default borg_client_repo_path)
 borg_restore_repo: "ssh://{{ borg_client_ssh_alias }}/var/lib/borg-incoming/repo"   # role defaults are not visible here
+
+# off-site copy (role borg_offsite): backup1 plays the off-site location as well,
+# a second repository of the same receiving user
+borg_offsite_server_address: backup1
+borg_offsite_server_inventory_host: backup1
+borg_offsite_server_user: borg-incoming
+borg_offsite_repo_path: /var/lib/borg-incoming/offsite
+borg_offsite_init_repo: true

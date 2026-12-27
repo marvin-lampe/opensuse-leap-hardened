@@ -1,0 +1,142 @@
+---
+- name: Check the off-site settings
+  ansible.builtin.assert:
+    that:
+      - borg_offsite_server_address | length > 0
+      - borg_offsite_paths | length > 0
+    fail_msg: Set borg_offsite_server_address; the paths come from borg_client_paths unless set.
+    quiet: true
+
+- name: Check that the passphrase file from borg_client exists
+  ansible.builtin.stat:
+    path: /root/.config/borg/passphrase
+  register: borg_offsite_passphrase_file
+
+- name: Refuse to run without it (the off-site repository uses the same passphrase)
+  ansible.builtin.assert:
+    that:
+      - borg_offsite_passphrase_file.stat.exists or ansible_check_mode
+    fail_msg: /root/.config/borg/passphrase is missing. Run the role borg_client first.
+    quiet: true
+
+- name: Generate the off-site SSH key (the private key never leaves this host)
+  community.crypto.openssh_keypair:
+    path: "{{ borg_offsite_ssh_key }}"
+    type: ed25519
+    regenerate: never
+    owner: root
+    group: root
+    mode: "0600"
+  register: borg_offsite_keypair
+
+- name: SSH client entry for the off-site location
+  ansible.builtin.blockinfile:
+    path: /root/.ssh/config
+    create: true
+    owner: root
+    group: root
+    mode: "0600"
+    marker: "# {mark} borg_offsite (Ansible managed)"
+    block: |
+      Host {{ borg_offsite_ssh_alias }}
+          HostName {{ borg_offsite_server_address }}
+          Port {{ borg_offsite_server_port }}
+          User {{ borg_offsite_server_user }}
+          IdentityFile {{ borg_offsite_ssh_key }}
+          IdentitiesOnly yes
+          ConnectTimeout 10
+
+- name: Exchange keys with an off-site location managed in the same run (lab)
+  ansible.builtin.include_tasks: managed_server.yml
+  when: borg_offsite_server_inventory_host | length > 0
+
+- name: Trust the off-site location's host key (location not managed here)
+  ansible.builtin.known_hosts:
+    path: /root/.ssh/known_hosts
+    name: "{{ borg_offsite_known_hosts_name }}"
+    key: "{{ borg_offsite_known_hosts_name }} {{ borg_offsite_server_host_key }}"
+  when:
+    - borg_offsite_server_inventory_host | length == 0
+    - borg_offsite_server_host_key | length > 0
+
+- name: Check the repository (read-only; the location is often switched off)
+  ansible.builtin.command:
+    argv:
+      - borg
+      - info
+      - "ssh://{{ borg_offsite_ssh_alias }}{{ borg_offsite_repo_path }}"
+  environment:
+    BORG_PASSCOMMAND: cat /root/.config/borg/passphrase
+  register: borg_offsite_repo_info
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Create the repository (lab only, never in production)
+  ansible.builtin.command:
+    argv:
+      - borg
+      - init
+      - --encryption=repokey-blake2
+      - "ssh://{{ borg_offsite_ssh_alias }}{{ borg_offsite_repo_path }}"
+  environment:
+    BORG_PASSCOMMAND: cat /root/.config/borg/passphrase
+  changed_when: true
+  when:
+    - borg_offsite_init_repo | bool
+    - borg_offsite_repo_info.rc != 0
+
+- name: Note when the repository is not reachable (switched off, or not set up yet)
+  ansible.builtin.debug:
+    msg:
+      - "borg info: {{ borg_offsite_repo_info.stderr | default('') | trim | regex_replace('\\s+', ' ') | truncate(200) }}"
+      - "authorized_keys line for {{ borg_offsite_server_user }} on the off-site location:"
+      - "{{ borg_offsite_key_options }} {{ borg_offsite_keypair.public_key | default('(key not generated yet)') }} borg-offsite@{{ inventory_hostname }}"
+  when:
+    - not borg_offsite_init_repo | bool
+    - borg_offsite_repo_info.rc != 0
+
+- name: Install the off-site script
+  ansible.builtin.template:
+    src: borg-offsite.j2
+    dest: /usr/local/sbin/borg-offsite
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install the off-site service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - borg-offsite.service
+    - borg-offsite.timer
+  notify: Reload systemd for borg_offsite
+
+- name: Create the drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/borg-offsite.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the sandboxing drop-in
+  ansible.builtin.copy:
+    src: 20-hardening.conf
+    dest: /etc/systemd/system/borg-offsite.service.d/20-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd for borg_offsite
+
+- name: Enable the timer
+  ansible.builtin.systemd_service:
+    name: borg-offsite.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  ignore_errors: "{{ ansible_check_mode }}"

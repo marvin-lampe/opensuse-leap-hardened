@@ -1,0 +1,36 @@
+#!/bin/bash
+# Managed by Ansible (role borg_offsite). Local changes are overwritten.
+# borg-offsite: copy to an off-site location that is only switched on now and then.
+#   - location not reachable -> nothing to do, exit 0 (the timer tries again later)
+#   - at most one archive per day
+#   - no prune: the location accepts append-only writes
+# The database is in the nightly dump /root/db-dump/all.sql (role borg_client), which is part of /root.
+set -euo pipefail
+umask 077
+export BORG_REPO=ssh://{{ borg_offsite_ssh_alias }}{{ borg_offsite_repo_path }}
+export BORG_PASSCOMMAND="cat /root/.config/borg/passphrase"
+host=${HOSTNAME%%.*}
+today=$(date +%F)
+
+if ! timeout 10 bash -c 'exec 3<>/dev/tcp/{{ borg_offsite_server_address }}/{{ borg_offsite_server_port }}' 2>/dev/null; then
+    echo "off-site location not reachable: nothing to do"
+    exit 0
+fi
+
+# the whole list first: grep -q would end the pipe early and pipefail would count that as "not found"
+archives=$(borg list --short)
+if grep -qx "${host}-${today}_[0-9][0-9]:[0-9][0-9]" <<<"$archives"; then
+    echo "today's archive exists already"
+    exit 0
+fi
+
+# exit code 1 = warning (e.g. a file changed while it was read) -> still a successful copy
+# an interrupted run leaves a .checkpoint archive; the next run continues from it
+rc=0
+borg create --stats --compression zstd,6 --exclude-caches \
+{% for path in borg_offsite_excludes %}
+    --exclude '{{ path }}' \
+{% endfor %}
+    ::"${host}-${today}_$(date +%H:%M)" \
+    {{ borg_offsite_paths | join(' ') }} || rc=$?
+[ "$rc" -le 1 ] || exit "$rc"

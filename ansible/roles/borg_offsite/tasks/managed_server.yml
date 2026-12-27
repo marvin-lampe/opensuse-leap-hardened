@@ -1,0 +1,26 @@
+---
+# Lab only: the off-site location is in the same inventory and run.
+# Kept in an included file: delegate_to is evaluated before "when", so these tasks
+# must not even be loaded when borg_offsite_server_inventory_host is empty.
+- name: Read the off-site location's host key
+  ansible.builtin.slurp:
+    src: /etc/ssh/ssh_host_ed25519_key.pub
+  delegate_to: "{{ borg_offsite_server_inventory_host }}"
+  register: borg_offsite_server_hostkey_file
+
+- name: Trust the off-site location's host key
+  ansible.builtin.known_hosts:
+    path: /root/.ssh/known_hosts
+    name: "{{ borg_offsite_known_hosts_name }}"
+    key: >-
+      {{ borg_offsite_known_hosts_name }}
+      {{ (borg_offsite_server_hostkey_file.content | b64decode).split()[0:2] | join(' ') }}
+
+- name: Authorize this host on the off-site location
+  ansible.posix.authorized_key:
+    user: "{{ borg_offsite_server_user }}"
+    key: "{{ borg_offsite_keypair.public_key }}"
+    key_options: "{{ borg_offsite_key_options }}"
+    exclusive: false
+    manage_dir: false
+  delegate_to: "{{ borg_offsite_server_inventory_host }}"

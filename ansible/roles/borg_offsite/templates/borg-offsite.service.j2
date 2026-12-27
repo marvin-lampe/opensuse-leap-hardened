@@ -1,0 +1,11 @@
+# Managed by Ansible (role borg_offsite). Local changes are overwritten.
+[Unit]
+Description=borg off-site copy {{ inventory_hostname }} -> {{ borg_offsite_ssh_alias }}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/borg-offsite
+Nice=10
+IOSchedulingClass=idle

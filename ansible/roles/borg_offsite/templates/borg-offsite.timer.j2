@@ -1,0 +1,10 @@
+# Managed by Ansible (role borg_offsite). Local changes are overwritten.
+[Unit]
+Description=Hourly attempt at the off-site borg copy (daytime)
+
+[Timer]
+OnCalendar={{ borg_offsite_on_calendar }}
+RandomizedDelaySec=5m
+
+[Install]
+WantedBy=timers.target

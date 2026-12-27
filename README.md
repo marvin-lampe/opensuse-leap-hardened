@@ -24,6 +24,8 @@ Hostnames, addresses, and secrets are replaced with placeholders
        └─ nightly borg backup (append-only) ──►┘
        ┌◄── off-site copy of the home server's config (append-only) ──┘
        └─ mutual health checks every few minutes ◄──►┘
+    vps ◄──── WireGuard ────► third location (switched on now and then)
+       └─ daily copy when reachable (append-only) ──►┘
 
 ## Design decisions
 
@@ -37,7 +39,9 @@ stays read-only. See [`selinux/`](selinux/).
 server in append-only mode, through an SSH key restricted in `authorized_keys`
 by a forced command and source IP. A consistent MariaDB dump runs before each
 backup. The home server sends its own configuration back the same way, so each
-machine holds an off-site copy of the other.
+machine holds an off-site copy of the other. A third copy goes to a PC at a different place
+that is switched on only now and then: a daily copy whenever it is reachable, behind its own
+tunnel, firewall zone and restricted key ([`docs/disaster-recovery.md`](docs/disaster-recovery.md)).
 
 **Defense in depth.** Two firewall layers (provider network firewall plus firewalld
 zones), key-only SSH without root login, Cockpit bound to localhost and reachable

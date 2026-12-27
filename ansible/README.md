@@ -3,7 +3,7 @@
 The server setup from this repository as code: roles for openSUSE Leap 16 / SLES 16,
 tested on a fresh VM before they touch production.
 
-**Status:** `base`, firewall and SELinux (`suse.linux_system_roles`) and the own roles `sshd_hardening` (the SUSE collection only ships the SSH *client* role), `notifications`, `kernel_mitigations`, `wireguard`, `mail_relay`, `cockpit_localhost`, `borg_server`, `borg_client` (with a restore smoke test), `monitoring`, `admin_shell`, `admin_users` and the web stack (`mariadb`, `valkey`, `php_fpm`, `certbot`, `nginx`, `nextcloud`) manage the whole production server (every run after a `--check --diff`; the check reports no change). The disaster recovery drill rebuilt it from an empty disk with `site.yml` and `playbooks/restore.yml` in about 16 minutes: [`docs/disaster-recovery.md`](../docs/disaster-recovery.md).
+**Status:** `base`, firewall and SELinux (`suse.linux_system_roles`) and the own roles `sshd_hardening` (the SUSE collection only ships the SSH *client* role), `notifications`, `kernel_mitigations`, `wireguard`, `mail_relay`, `cockpit_localhost`, `borg_server`, `borg_client` (with a restore smoke test), `borg_offsite`, `monitoring`, `admin_shell`, `admin_users` and the web stack (`mariadb`, `valkey`, `php_fpm`, `certbot`, `nginx`, `nextcloud`) manage the whole production server (every run after a `--check --diff`; the check reports no change). The disaster recovery drill rebuilt it from an empty disk with `site.yml` and `playbooks/restore.yml` in about 16 minutes: [`docs/disaster-recovery.md`](../docs/disaster-recovery.md).
 
 ## Layout
 
@@ -35,6 +35,7 @@ roles/nginx/                   # base configuration, snippets, catch-all, static
 roles/nextcloud/               # SELinux contexts, vhost, units, system config and apps via occ
 roles/borg_server/             # receiving side: restricted user, forced append-only borg serve
 roles/borg_client/             # nightly backup: script, sandboxed units, key generated on the client
+roles/borg_offsite/            # third copy: daily when the off-site location is reachable, append-only, no prune
 roles/borg_restore/            # disaster recovery: extract from borg, import databases, relabel (playbooks/restore.yml)
 playbooks/restore-test.yml     # back up, extract the newest archive, compare with the live files
 playbooks/restore.yml          # disaster recovery: restore data onto a server site.yml has set up

@@ -1,0 +1,30 @@
+---
+# Second, off-site copy: a location that is only switched on now and then.
+# Same data and passphrase as borg_client (the nightly database dump lies in /root/db-dump),
+# its own SSH key and repository. The role is meant to follow borg_client in the same play.
+borg_offsite_ssh_alias: offsite-borg
+borg_offsite_server_address: ""
+borg_offsite_server_port: 22
+borg_offsite_server_user: borg-offsite
+borg_offsite_repo_path: /var/lib/borg-offsite/repo
+borg_offsite_ssh_key: /root/.ssh/borg_offsite
+
+# Address the off-site location sees this host connect from (its from= restriction)
+borg_offsite_client_address: "{{ ansible_facts.default_ipv4.address }}"
+
+borg_offsite_paths: "{{ borg_client_paths }}"
+borg_offsite_excludes: "{{ borg_client_excludes }}"
+
+# Hourly attempts during the day; the script does nothing while the location is off
+# and makes at most one archive per day.
+borg_offsite_on_calendar: "*-*-* 06..23:20"
+
+# Lab only: create the repository (borg init) if it does not exist. Never in production.
+borg_offsite_init_repo: false
+
+# Lab only: the off-site location is managed by the same Ansible run (inventory name) ->
+# this role reads its host key and adds the client key there.
+borg_offsite_server_inventory_host: ""
+
+# Production, location not managed here: its host key line ("ssh-ed25519 AAAA...").
+borg_offsite_server_host_key: ""

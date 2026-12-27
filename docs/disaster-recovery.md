@@ -7,11 +7,11 @@ things, none of which live on the VPS:
 |---|---|
 | Installer profile, playbooks, roles | this repository ([`ansible/`](../ansible/)) |
 | Real values and secrets | the private inventory with ansible-vault, on the control node and in its own git repository on the home server |
-| Data | the borg repository on the home server (append-only), its **passphrase** and an export of its key in a password manager |
+| Data | two append-only borg repositories: on the home server (nightly) and at a third location (off-site, switched on now and then); their **passphrase** and key exports in a password manager and on paper |
 
-The repository uses `repokey` encryption: the key is stored in the repository, encrypted with the
-passphrase. The passphrase in the password manager is the one thing without which nothing can be
-restored; the key export is the reserve in case the key block in the repository is ever damaged.
+Both repositories use `repokey` encryption: the key is stored in the repository, encrypted with the
+passphrase. The passphrase is the one thing without which nothing can be restored; the key exports
+are the reserve in case the key block in a repository is ever damaged.
 
 ## The drill (27 December 2026)
 
@@ -97,10 +97,58 @@ with a passphrase must be in the agent before Ansible runs (it cannot ask, and t
 closes); give `virsh` the connection explicitly (`-c qemu:///system`), as a normal user it
 otherwise talks to the per-user session and finds no VMs.
 
+## The third location
+
+A third copy, at a different place from both the VPS and the home server, for the case that both
+are lost together (fire, theft, a compromise that reaches the home server). The location is a
+desktop PC that is switched on only now and then, so the copy follows that rhythm instead of a
+schedule:
+
+- **Its own tunnel.** A second WireGuard peer on the VPS, with its own key pair (generated on the
+  location; only the public key left it) and its own pre-shared key (moved into the vault without
+  being displayed). The location connects from behind its router with a keepalive; nothing on it
+  is reachable from the internet. On the VPS the tunnel zone gives it nothing (zone `drop`, the
+  only rule is SSH from the home server's tunnel address), and the VPS does not forward between
+  peers (`net.ipv4.ip_forward = 0`).
+- **Three locks on the receiving side.** Its tunnel interface sits in a firewalld zone that drops
+  everything except SSH from the VPS's tunnel address; sshd lets the backup user in only from that
+  address (`AllowUsers <user>@<address>`); the key line forces
+  `borg serve --append-only --restrict-to-path <repo>` with `restrict` and `from=`. The location's
+  own tunnel to the home server (for its own backup) stays in a `drop` zone: nothing from the home
+  server reaches it.
+- **Its own repository**, same passphrase as the nightly one, created once by hand. The role
+  [`borg_offsite`](../ansible/roles/borg_offsite/) tries hourly during the day: location not
+  reachable, nothing to do; at most one archive a day; an interrupted copy continues from its
+  checkpoint the next time. No prune (append-only) and no alert (switched off is its normal
+  state). The database comes along in the nightly dump.
+- **Tested in the lab** with the lab's backup server as the location: one archive and an identical
+  file on extraction; a second start the same day adds nothing; with the location shut down the
+  unit ends without an error.
+
+A drill copy cannot write there either: its throwaway tunnel key reaches no peer, and the location
+only accepts the VPS's tunnel address.
+
+**Recovery point.** From the home server: last night. From the third location: the last day it was
+switched on, usually one to two weeks, sometimes longer. That is the price of a copy nobody has to
+look after. It is meant for the case where everything else is gone, and the location can be
+switched on with a phone call.
+
+## Keys on paper
+
+Passwords and key exports live in a password manager, and the password manager lives on machines
+that a disaster can take out together. So what nothing can be restored without also exists on
+paper, in a sealed envelope inside a locked box at a trusted person's home (who keeps the box but
+cannot open it):
+
+- the vault password of the private inventory
+- the borg passphrase
+- `borg key export --paper` of both repositories
+- a short way in: where each copy is, how to reach it, which playbook restores from it
+
 ## Runbook: a real loss
 
-Assumes the control node and the home server are fine (if the home server is lost too, the
-borg repository is gone: that case needs a second off-site copy, which this setup does not have).
+Assumes the control node and the home server are fine. The two variants after the steps cover
+losing them as well.
 
 1. **New VPS.** Mount the Leap 16.1 offline installer ISO through the provider's console and
    install with Agama. Unattended with
@@ -128,6 +176,29 @@ borg repository is gone: that case needs a second off-site copy, which this setu
    copy lived on the old VPS: initialise a new repository and let its next backup run. Rotate
    whatever may have leaked if the loss was a compromise (passwords in the vault, the WireGuard
    pre-shared key, the backup key).
+
+### If the home server is lost too
+
+The nightly repository is gone; the third location takes its place:
+
+1. Steps 1–3 as above. The first run brings up the VPS's end of the tunnel with its own key and
+   both peers from the vault.
+2. Switch the location on. Its tunnel names the VPS by address, not by name: change the peer's
+   `endpoint=` in its NetworkManager keyfile to the new address, `nmcli connection reload`, bring
+   the connection up and wait for a handshake.
+3. A temporary restore key on the location, as in step 4 (sshd already lets the backup user in
+   from the VPS's tunnel address).
+4. Step 5 with `borg_restore_repo` pointing at the location's repository and its host key in
+   `borg_restore_known_host`. The data is as old as the last day the location was on.
+5. Steps 6 and 7. The nightly backup needs a new home server and a new repository.
+
+### If the control node is lost too
+
+The public repository is on Codeberg (and mirrored on GitHub). The private inventory is a git
+repository with two remotes: the home server and the VPS. The copy on the VPS is in its home
+directory, so it is in every archive at both locations. With the paper: read the location's
+repository there (borg with the passphrase), extract the inventory from the newest archive, set up
+a new control node with both repositories and the vault password, and continue with the runbook.
 
 ## Secrets into the vault without displaying them
 
