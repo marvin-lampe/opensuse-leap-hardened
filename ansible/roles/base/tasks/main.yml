@@ -100,3 +100,32 @@
     | selectattr('mount', 'equalto', '/')
     | selectattr('fstype', 'equalto', 'btrfs')
     | list | length > 0
+
+# A fresh installation enables the btrfs maintenance timers with the units' built-in schedules.
+# Only btrfsmaintenance-refresh applies /etc/sysconfig/btrfsmaintenance (a period "none" disables
+# its timer, the others become schedule.conf drop-ins), and it runs when that file changes - not
+# after the installation. Found by comparing a rebuilt server with the original (gap report).
+- name: Check for btrfs maintenance
+  ansible.builtin.stat:
+    path: /usr/lib/systemd/system/btrfsmaintenance-refresh.service
+  register: base_btrfsmaintenance
+
+- name: Apply the btrfs maintenance settings once (Btrfs root only)
+  ansible.builtin.command:
+    argv: [systemctl, start, btrfsmaintenance-refresh.service]
+    creates: /etc/systemd/system/btrfs-scrub.timer.d/schedule.conf
+  when:
+    - base_btrfsmaintenance.stat.exists
+    - >-
+      ansible_facts.mounts
+      | selectattr('mount', 'equalto', '/')
+      | selectattr('fstype', 'equalto', 'btrfs')
+      | list | length > 0
+
+# The offline installer leaves its medium registered as repository "Installation" (disabled,
+# pointing at the ISO); a server installed otherwise does not have it
+- name: Remove repositories left over from the installation
+  community.general.zypper_repository:
+    name: "{{ item }}"
+    state: absent
+  loop: "{{ base_absent_repositories }}"

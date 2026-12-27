@@ -38,3 +38,7 @@ base_patterns: []
 # Also install x86_64_v3 (libraries built for x86-64-v3) where the CPU supports that level;
 # checked on each host, not assumed
 base_cpu_level_pattern: true
+
+# Repositories removed if present (the offline installer's medium)
+base_absent_repositories:
+  - Installation
