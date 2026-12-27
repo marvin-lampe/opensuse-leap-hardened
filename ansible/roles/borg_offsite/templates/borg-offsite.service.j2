@@ -9,3 +9,5 @@ Type=oneshot
 ExecStart=/usr/local/sbin/borg-offsite
 Nice=10
 IOSchedulingClass=idle
+# /var/lib/borg-offsite: the stamp of the last successful copy (writable despite ProtectSystem=strict)
+StateDirectory=borg-offsite

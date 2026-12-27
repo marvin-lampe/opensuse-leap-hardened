@@ -96,6 +96,14 @@
     - not borg_offsite_init_repo | bool
     - borg_offsite_repo_info.rc != 0
 
+- name: Create the state directory for the stamp (the unit's StateDirectory= creates it too; this covers manual runs)
+  ansible.builtin.file:
+    path: "{{ borg_offsite_stamp_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Install the off-site script
   ansible.builtin.template:
     src: borg-offsite.j2

@@ -10,8 +10,10 @@ Second borg copy to an off-site location that is only switched on now and then
 - `borg-offsite.timer` tries hourly during the day. The script exits 0 without doing
   anything while the location is not reachable, and makes at most one archive per day.
   An interrupted copy leaves a `.checkpoint` archive that the next run continues from.
-- no alert: being switched off is the normal state of this location. The database is
-  in the nightly dump `/root/db-dump/all.sql` (role `borg_client`), which is part of `/root`.
+- no alert: being switched off is the normal state of this location. After every successful copy
+  the script touches `/var/lib/borg-offsite/last-archive`; the morning report (role `monitoring`)
+  warns once that stamp is older than `monitoring_offsite_max_age_days`, so a copy that silently
+  stopped working is noticed. The database is in the nightly dump `/root/db-dump/all.sql` (role `borg_client`), which is part of `/root`.
 - sandboxed `borg-offsite.service` (see `files/20-hardening.conf`)
 
 Run it in the same play after `borg_client`, only where `borg_offsite_server_address` is set.

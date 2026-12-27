@@ -4,6 +4,9 @@
 #   - os-update changed packages (manual zypper runs are filtered out by time window)
 #   - an automatic or unexpected reboot happened, or a reboot is pending
 #   - the borg backup failed or did not run
+{% if borg_offsite_server_address | default('') | length > 0 %}
+#   - the last off-site copy is older than {{ monitoring_offsite_max_age_days }} days (or none was recorded)
+{% endif %}
 # "-n" = dry run (print instead of sending).
 set -u
 msg=""; prio=default
@@ -38,6 +41,20 @@ if echo "$bj" | grep -q 'Failed with result'; then
 elif ! echo "$bj" | grep -q 'Deactivated successfully'; then
     prio=high; msg+="borg backup did not run in the last 24 h"$'\n'
 fi
+{% if borg_offsite_server_address | default('') | length > 0 %}
+
+# 5. off-site copy (role borg_offsite): the location is switched on only now and then,
+#    so only the age of the last successful copy counts
+stamp={{ monitoring_offsite_stamp_file }}
+if [ ! -e "$stamp" ]; then
+    msg+="off-site copy: none recorded yet ($stamp)"$'\n'
+else
+    age=$(( ($(date +%s) - $(stat -c %Y "$stamp")) / 86400 ))
+    if [ "$age" -ge {{ monitoring_offsite_max_age_days }} ]; then
+        msg+="off-site copy: the last one is $age days old (location switched off for long, or the copy fails - see: journalctl -u borg-offsite)"$'\n'
+    fi
+fi
+{% endif %}
 
 if [ "${1:-}" = "-n" ]; then
     echo "${msg:-nothing to report}"

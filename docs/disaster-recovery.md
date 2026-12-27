@@ -119,8 +119,9 @@ schedule:
 - **Its own repository**, same passphrase as the nightly one, created once by hand. The role
   [`borg_offsite`](../ansible/roles/borg_offsite/) tries hourly during the day: location not
   reachable, nothing to do; at most one archive a day; an interrupted copy continues from its
-  checkpoint the next time. No prune (append-only) and no alert (switched off is its normal
-  state). The database comes along in the nightly dump.
+  checkpoint the next time. No prune (append-only) and no alert per run (switched off is its
+  normal state); instead a stamp after every successful copy, and the daily morning report warns
+  once it is older than a set number of days, so a copy that silently stopped working is noticed. The database comes along in the nightly dump.
 - **Tested in the lab** with the lab's backup server as the location: one archive and an identical
   file on extraction; a second start the same day adds nothing; with the location shut down the
   unit ends without an error.

@@ -4,7 +4,8 @@ Two sandboxed systemd timers on the VPS (scripts documented in [`monitoring/`](.
 
 - `morning-report` (default 04:45, after the backup and the reboot window): one message per day,
   only if os-update changed packages, an automatic or unexpected reboot happened or is pending, or
-  the backup failed or did not run. Sends through `<prefix>-notify` from the `notifications` role
+  the backup failed or did not run, or the last off-site copy (role `borg_offsite`) is older than
+  `monitoring_offsite_max_age_days` (default 30). Sends through `<prefix>-notify` from the `notifications` role
 - `home-watch` (every 2.5 min): is the home server up and healthy – tunnel (ping), SSH, web service
   (`status.php`) and its certificate, further TLS ports, and the arrival of its off-site backup in the
   local borg repository. Pushes only on **confirmed** state changes (two matching runs), stays quiet

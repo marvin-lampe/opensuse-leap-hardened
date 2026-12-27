@@ -4,6 +4,7 @@
 #   - location not reachable -> nothing to do, exit 0 (the timer tries again later)
 #   - at most one archive per day
 #   - no prune: the location accepts append-only writes
+#   - {{ borg_offsite_stamp_file }} is touched after a successful copy; the morning report reads its age
 # The database is in the nightly dump /root/db-dump/all.sql (role borg_client), which is part of /root.
 set -euo pipefail
 umask 077
@@ -21,6 +22,7 @@ fi
 archives=$(borg list --short)
 if grep -qx "${host}-${today}_[0-9][0-9]:[0-9][0-9]" <<<"$archives"; then
     echo "today's archive exists already"
+    touch {{ borg_offsite_stamp_file }}             # a complete archive of today exists: that is a success too
     exit 0
 fi
 
@@ -34,3 +36,4 @@ borg create --stats --compression zstd,6 --exclude-caches \
     ::"${host}-${today}_$(date +%H:%M)" \
     {{ borg_offsite_paths | join(' ') }} || rc=$?
 [ "$rc" -le 1 ] || exit "$rc"
+touch {{ borg_offsite_stamp_file }}
