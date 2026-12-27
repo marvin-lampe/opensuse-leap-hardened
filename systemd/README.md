@@ -16,9 +16,13 @@ Notes:
 
 - `OnFailure=notify-failure@%n.service`: `%n` expands to the full unit name; the
   double `.service.service` suffix in the instance name is correct.
-- The template unit `notify-failure@.service` and the `50-notify.conf` drop-in are deployed by the Ansible role [`notifications`](../ansible/roles/notifications/).
-- `borg-backup.service`, its timer and its `20-hardening.conf` drop-in are deployed by the Ansible role [`borg_client`](../ansible/roles/borg_client/).
-- `morning-report` and `home-watch` with their timers and `20-hardening.conf` drop-ins are deployed by the Ansible role [`monitoring`](../ansible/roles/monitoring/).
+- Every unit, timer and drop-in is deployed by an Ansible role: `notify-failure@.service` and the
+  `50-notify.conf` drop-ins by [`notifications`](../ansible/roles/notifications/), `borg-backup` by
+  [`borg_client`](../ansible/roles/borg_client/), `morning-report` and `home-watch` by
+  [`monitoring`](../ansible/roles/monitoring/), `nextcloud-cron` and `nextcloud-update` by
+  [`nextcloud`](../ansible/roles/nextcloud/), the Cockpit socket drop-in by
+  [`cockpit_localhost`](../ansible/roles/cockpit_localhost/), `php-fpm`'s socket directory by
+  [`php_fpm`](../ansible/roles/php_fpm/).
 - `printf` with `%%n` writes a literal `%n` when creating units from the shell.
 - Unit runtime properties (`ExecMainStartTimestamp`) reset at boot. Scripts that
   look back across a reboot read the journal instead.
@@ -26,7 +30,7 @@ Notes:
 
 ## Sandboxing
 
-Own units get a `20-hardening.conf` drop-in (stored here as `<unit>.d-20-hardening.conf`): read-only system (`ProtectSystem=strict`) with explicit `ReadWritePaths=`, no new privileges, kernel and cgroup protection, restricted address families, and an empty or minimal capability set. Checked with `systemd-analyze security <unit>`:
+Own units get a `20-hardening.conf` drop-in (in the roles' `templates/`): read-only system (`ProtectSystem=strict`) with explicit `ReadWritePaths=`, no new privileges, kernel and cgroup protection, restricted address families, and an empty or minimal capability set. Checked with `systemd-analyze security <unit>`:
 
 | Unit | Before | After |
 |---|---|---|

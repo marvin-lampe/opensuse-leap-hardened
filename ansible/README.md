@@ -3,7 +3,7 @@
 The server setup from this repository as code: roles for openSUSE Leap 16 / SLES 16,
 tested on a fresh VM before they touch production.
 
-**Status:** `base`, firewall and SELinux (`suse.linux_system_roles`) and the own roles `sshd_hardening` (the SUSE collection only ships the SSH *client* role), `notifications`, `kernel_mitigations`, `wireguard`, `mail_relay`, `cockpit_localhost`, `borg_server`, `borg_client` (with a restore smoke test), `monitoring`, `admin_shell` and the web stack (`mariadb`, `valkey`, `php_fpm`, `certbot`, `nginx`, `nextcloud`) are done, and they manage the production server (every run after a `--check --diff`). Next: the disaster recovery drill.
+**Status:** `base`, firewall and SELinux (`suse.linux_system_roles`) and the own roles `sshd_hardening` (the SUSE collection only ships the SSH *client* role), `notifications`, `kernel_mitigations`, `wireguard`, `mail_relay`, `cockpit_localhost`, `borg_server`, `borg_client` (with a restore smoke test), `monitoring`, `admin_shell`, `admin_users` and the web stack (`mariadb`, `valkey`, `php_fpm`, `certbot`, `nginx`, `nextcloud`) manage the whole production server (every run after a `--check --diff`; the check reports no change). The disaster recovery drill rebuilt it from an empty disk with `site.yml` and `playbooks/restore.yml` in about 16 minutes: [`docs/disaster-recovery.md`](../docs/disaster-recovery.md).
 
 ## Layout
 

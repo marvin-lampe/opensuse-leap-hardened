@@ -1,7 +1,0 @@
-[Unit]
-Description=vps morning report
-OnFailure=notify-failure@%n.service
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/sbin/morning-report

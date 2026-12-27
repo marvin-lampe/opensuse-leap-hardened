@@ -21,4 +21,4 @@ Design rules:
   outside watcher hence the mutual checks instead of an external
   dead-man's-switch service.
 
-`morning-report` and `home-watch` are deployed by the Ansible role [`monitoring`](../ansible/roles/monitoring/) (templates with the real values from the inventory); `vps-watch` runs on the home server and is installed there by hand.
+`morning-report` and `home-watch` are templates in the Ansible role [`monitoring`](../ansible/roles/monitoring/) (real values from the inventory). [`vps-watch`](vps-watch), the only script in this directory, runs on the home server, which Ansible does not manage, and is installed there by hand.

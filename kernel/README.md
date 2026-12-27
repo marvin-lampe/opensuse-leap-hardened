@@ -18,7 +18,7 @@ Mitigation on this server:
 echo "install tls /bin/false" | sudo tee /etc/modprobe.d/dirtywrap.conf
 sudo modprobe -r tls                       # failed: module still in use
 sudo ss -tinp | grep -B1 tcp-ulp-tls       # nginx (OpenSSL) attached it to every HTTPS connection
-# -> ssl_conf_command Options -KTLS (nginx/conf.d/15-no-ktls.conf), nginx restart
+# -> ssl_conf_command Options -KTLS (Ansible role nginx: `conf.d/15-no-ktls.conf`), nginx restart
 sudo modprobe -r tls
 lsmod | grep -w tls || echo "tls not loaded"
 sudo modprobe tls; echo "exit $?"          # must fail (exit 1)

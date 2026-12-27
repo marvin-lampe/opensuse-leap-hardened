@@ -69,12 +69,12 @@ and known AI crawlers are blocked.
 **Config the SUSE way.** Vendor defaults stay in `/usr/etc`, my changes live as
 drop-ins in `/etc`, so updates never overwrite them.
 
-**Configuration as code, tested before production.** The setup is being rewritten as
+**Configuration as code, tested before production.** The setup has been rewritten as
 Ansible roles ([`ansible/`](ansible/)), run from a Leap 16.1 control node with SUSE's own
 Ansible packages and Linux System Roles. Every role is tested on a fresh Leap 16.1 VM from
 the official cloud image: lint at the `production` profile, the real run, and a
-second run that must change nothing (check mode is for hosts that are already configured, such as production before a change). The baseline role (zypper policy, updates and reboot
-window, time), the firewall and SELinux (SUSE's system roles), sshd hardening, kernel module blocks, the WireGuard tunnel, the outbound mail relay, Cockpit on localhost, failure alerts, the backup in both directions (with an automated restore smoke test) and the monitoring timers are done and manage the production server; the web stack follows.
+second run that must change nothing (check mode is for hosts that are already configured, such as production before a change). The whole production server is managed this way: the baseline (zypper policy, updates and reboot
+window, time), the admin accounts, the firewall and SELinux (SUSE's system roles), sshd hardening, kernel module blocks, the WireGuard tunnel, the outbound mail relay, Cockpit on localhost, failure alerts, the backup in both directions (with an automated restore smoke test), the monitoring timers and the web stack (MariaDB, Valkey, PHP-FPM, certbot, nginx, Nextcloud). A check run against production reports no change.
 
 **Post-quantum where it is available.** SSH uses the hybrid key exchange mlkem768x25519 (OpenSSH default), HTTPS negotiates X25519MLKEM768 (OpenSSL 3.5), and the WireGuard tunnel adds a pre-shared key, so recorded traffic stays protected even if X25519 falls. Host and user keys are still Ed25519 and move to hybrid ML-DSA keys once the distribution ships OpenSSH 10.6. Data at rest (borg, LUKS) uses symmetric cryptography and is not affected.
 
@@ -90,15 +90,17 @@ hosting come from EU-based providers.
 - DNSSEC: chain from the root zone validates (`delv`: fully validated)
 - Post-quantum key exchange verified: SSH `mlkem768x25519-sha256`, TLS `X25519MLKEM768`
 - SPF, DKIM, and DMARC set up and verified (aggregate reports: pass)
-- File restore from backup tested; full disaster-recovery test planned
+- Disaster-recovery drill: from an empty disk to the running server, restored from the off-site
+  backup and verified, in about 16 minutes ([`docs/disaster-recovery.md`](docs/disaster-recovery.md))
 
 ## Repository layout
 
-    nginx/        hardened server blocks, TLS and security headers, log anonymization
-    systemd/      service and timer units, OnFailure hooks
-    monitoring/   health-check, alerting and morning-report scripts
+    docs/         disaster recovery: the drill, its findings and the runbook
+    nginx/        server blocks, TLS and security headers, log anonymization (files: Ansible role nginx)
+    systemd/      timers, OnFailure hooks, sandboxing scores (units: Ansible roles)
+    monitoring/   health checks and alerting; the home server's watcher script
     backup/       restricted-key setup and lessons (script and units: Ansible role borg_client)
-    nextcloud/    PHP-FPM pool, PHP and MariaDB settings, update script
+    nextcloud/    native Nextcloud on PHP-FPM, MariaDB and Valkey (managed by the web stack roles)
     postfix/      authenticated outbound mail relay, localhost only
     selinux/      notes on contexts, booleans, and pitfalls
     kernel/       Dirty Wrap mitigation and its status (blocks: Ansible role kernel_mitigations)
@@ -108,7 +110,7 @@ hosting come from EU-based providers.
 
 ## Status
 
-Running in production since late November 2026. DNSSEC is active: the DNS host signs the zone, the DS record is at the registry.
+Running in production since late November 2026, managed entirely by Ansible since December 2026. DNSSEC is active: the DNS host signs the zone, the DS record is at the registry.
 
 ## License
 
