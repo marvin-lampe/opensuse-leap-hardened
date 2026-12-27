@@ -1,6 +1,6 @@
 # systemd
 
-All scheduled work runs as oneshot services with timers (no cron). Night schedule on vps:
+All scheduled work runs as oneshot services with timers (no cron). Schedule on vps:
 
 | Time | Job |
 |---|---|
@@ -9,6 +9,7 @@ All scheduled work runs as oneshot services with timers (no cron). Night schedul
 | 03:40-04:25 | `rebootmgr` maintenance window (only if a reboot is needed) |
 | 04:45 | `morning-report` |
 | Mon 04:55 | `nextcloud-update` |
+| 06:00-23:20 hourly (+ up to 5 min) | `borg-offsite` (only if the off-site location is reachable, at most once a day) |
 | every 5 min | `nextcloud-cron` |
 | every 2.5 min | `home-watch` |
 
@@ -18,7 +19,7 @@ Notes:
   double `.service.service` suffix in the instance name is correct.
 - Every unit, timer and drop-in is deployed by an Ansible role: `notify-failure@.service` and the
   `50-notify.conf` drop-ins by [`notifications`](../ansible/roles/notifications/), `borg-backup` by
-  [`borg_client`](../ansible/roles/borg_client/), `morning-report` and `home-watch` by
+  [`borg_client`](../ansible/roles/borg_client/), `borg-offsite` by [`borg_offsite`](../ansible/roles/borg_offsite/), `morning-report` and `home-watch` by
   [`monitoring`](../ansible/roles/monitoring/), `nextcloud-cron` and `nextcloud-update` by
   [`nextcloud`](../ansible/roles/nextcloud/), the Cockpit socket drop-in by
   [`cockpit_localhost`](../ansible/roles/cockpit_localhost/), `php-fpm`'s socket directory by
@@ -39,5 +40,6 @@ Own units get a `20-hardening.conf` drop-in (in the roles' `templates/`): read-o
 | morning-report.service | 9.6 UNSAFE | 3.8 OK |
 | nextcloud-update.service | 9.6 UNSAFE | 5.4 MEDIUM |
 | borg-backup.service | 9.6 UNSAFE | 3.7 OK |
+| borg-offsite.service | (new, sandboxed from the start) | 3.7 OK |
 
 Exceptions: units that send mail keep `NoNewPrivileges` off, because sendmail hands mail to the setgid helper postdrop. The update job stays moderate (`ProtectSystem=full`, no capability limits) because it switches users and relabels files owned by the web user.
