@@ -1,0 +1,22 @@
+# /etc/systemd/system/nextcloud-update.service.d/20-hardening.conf
+# systemd-analyze security: 9.6 (UNSAFE) -> 5.4 (MEDIUM), moderate on purpose:
+# runs updater and occ via runuser, restorecon on files owned by the web user, starts the backup unit.
+# No NoNewPrivileges (postdrop), no capability limits, ProtectSystem=full instead of strict.
+[Service]
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native

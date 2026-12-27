@@ -1,0 +1,57 @@
+---
+- name: Install the update script
+  ansible.builtin.template:
+    src: nextcloud-update.j2
+    dest: /usr/local/sbin/nextcloud-update
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - nextcloud-cron.service
+    - nextcloud-cron.timer
+    - nextcloud-update.service
+    - nextcloud-update.timer
+  notify: Reload systemd and restart the Nextcloud timers
+
+- name: Create the drop-in directories
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.service.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - nextcloud-cron
+    - nextcloud-update
+
+- name: Install the sandboxing drop-ins
+  ansible.builtin.template:
+    src: "{{ item }}-hardening.conf.j2"
+    dest: "/etc/systemd/system/{{ item }}.service.d/20-hardening.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - nextcloud-cron
+    - nextcloud-update
+  notify: Reload systemd and restart the Nextcloud timers
+
+- name: Enable the timers (only once the code is there)
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  loop:
+    - nextcloud-cron.timer
+    - nextcloud-update.timer
+  when: nextcloud_occ_stat.stat.exists
+  ignore_errors: "{{ ansible_check_mode }}"

@@ -1,0 +1,116 @@
+---
+# Every occ call runs as the web user (runuser), never as root: files root creates in config/ or the
+# data directory would lock the web process out. Reads also run in check mode; they change nothing.
+
+# First the Valkey connection (with its password: no log, no diff). Before the memcache settings:
+# with memcache.locking on Redis and no connection set, every occ call would fail to connect.
+- name: Read the Valkey connection
+  ansible.builtin.command:
+    argv: "{{ nextcloud_occ + ['config:system:get', 'redis', '--output=json'] }}"
+  register: nextcloud_redis_read
+  changed_when: false
+  failed_when: nextcloud_redis_read.rc not in [0, 1]
+  check_mode: false
+  no_log: true
+
+- name: Report a Valkey connection a real run would change (check mode)
+  ansible.builtin.debug:
+    msg: "config:import would set: redis (host, port, password)"
+  changed_when: true
+  when:
+    - ansible_check_mode
+    - nextcloud_redis_read.rc != 0 or (nextcloud_redis_read.stdout | from_json) != nextcloud_redis_config
+
+- name: Write the Valkey connection
+  ansible.builtin.command:
+    argv: "{{ nextcloud_occ + ['config:import'] }}"
+    stdin: "{{ {'system': {'redis': nextcloud_redis_config}} | to_json }}"
+  changed_when: true
+  when: nextcloud_redis_read.rc != 0 or (nextcloud_redis_read.stdout | from_json) != nextcloud_redis_config
+  no_log: true
+
+- name: Read the managed system config
+  ansible.builtin.command:
+    argv: "{{ nextcloud_occ + ['config:system:get', item.key, '--output=json'] }}"
+  loop: "{{ nextcloud_system_config | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: nextcloud_config_read
+  changed_when: false
+  failed_when: nextcloud_config_read.rc not in [0, 1]          # 1: key not set
+  check_mode: false
+
+- name: Collect the settings that differ
+  ansible.builtin.set_fact:
+    nextcloud_config_changes: >-
+      {{ nextcloud_config_changes | default({}) | combine({item.item.key: item.item.value}) }}
+  loop: "{{ nextcloud_config_read.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  when: item.rc != 0 or (item.stdout | from_json) != item.item.value
+
+- name: Report the settings a real run would change (check mode)
+  ansible.builtin.debug:
+    msg: "config:import would set: {{ nextcloud_config_changes.keys() | join(', ') }}"
+  changed_when: true
+  when:
+    - ansible_check_mode
+    - nextcloud_config_changes | default({}) | length > 0
+
+- name: Write the settings that differ
+  ansible.builtin.command:
+    argv: "{{ nextcloud_occ + ['config:import'] }}"
+    stdin: "{{ {'system': nextcloud_config_changes} | to_json }}"
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - nextcloud_config_changes | default({}) | length > 0
+
+- name: Read the background job mode
+  ansible.builtin.command:
+    argv: "{{ nextcloud_occ + ['config:app:get', 'core', 'backgroundjobs_mode'] }}"
+  register: nextcloud_cron_mode
+  changed_when: false
+  failed_when: nextcloud_cron_mode.rc not in [0, 1]
+  check_mode: false
+
+- name: Run background jobs from the systemd timer, not from page loads
+  ansible.builtin.command:
+    argv: "{{ nextcloud_occ + ['background:cron'] }}"
+  changed_when: true
+  when: nextcloud_cron_mode.stdout | trim != 'cron'
+
+- name: Read the installed apps
+  ansible.builtin.command:
+    argv: "{{ nextcloud_occ + ['app:list', '--output=json'] }}"
+  register: nextcloud_app_list
+  changed_when: false
+  check_mode: false
+
+- name: Work out which apps are missing or disabled
+  ansible.builtin.set_fact:
+    nextcloud_apps_missing: "{{ nextcloud_apps | difference(nextcloud_apps_enabled + nextcloud_apps_disabled) }}"
+    nextcloud_apps_to_enable: "{{ nextcloud_apps | intersect(nextcloud_apps_disabled) }}"
+  vars:
+    nextcloud_apps_enabled: "{{ (nextcloud_app_list.stdout | from_json).enabled | default({}) | list }}"
+    nextcloud_apps_disabled: "{{ (nextcloud_app_list.stdout | from_json).disabled | default({}) | list }}"
+
+- name: Report the apps a real run would install or enable (check mode)
+  ansible.builtin.debug:
+    msg: "would install: {{ nextcloud_apps_missing | join(', ') or '-' }}; would enable: {{ nextcloud_apps_to_enable | join(', ') or '-' }}"
+  changed_when: true
+  when:
+    - ansible_check_mode
+    - (nextcloud_apps_missing + nextcloud_apps_to_enable) | length > 0
+
+- name: Install missing apps from the app store
+  ansible.builtin.command:
+    argv: "{{ nextcloud_occ + ['app:install', item] }}"
+  loop: "{{ nextcloud_apps_missing }}"
+  changed_when: true
+
+- name: Enable disabled apps
+  ansible.builtin.command:
+    argv: "{{ nextcloud_occ + ['app:enable', item] }}"
+  loop: "{{ nextcloud_apps_to_enable }}"
+  changed_when: true

@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  author: marvin-lampe
+  description: "Nextcloud: SELinux contexts, vhost, cron and update units, system config and apps via occ; installs only in the lab"
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: opensuse
+      versions:
+        - all
+    - name: SLES
+      versions:
+        - all
+dependencies: []

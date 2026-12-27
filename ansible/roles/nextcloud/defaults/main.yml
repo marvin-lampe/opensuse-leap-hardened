@@ -1,0 +1,51 @@
+---
+# Nextcloud from the official release (not the distribution package), on nginx + PHP-FPM + MariaDB
+# + Valkey (roles nginx, php_fpm, mariadb, valkey). On an existing server this role installs nothing:
+# it compares and sets SELinux contexts, vhost, units, system config and apps.
+
+nextcloud_host: cloud.example.org
+nextcloud_aliases: []                 # further names: vhost, certificate and trusted_domains
+nextcloud_dir: "/srv/www/vhosts/{{ nextcloud_host }}/nextcloud"
+nextcloud_data_dir: /srv/nextcloud-data
+nextcloud_user: nextcloud
+nextcloud_php_socket: /run/php-fpm/nextcloud.sock
+nextcloud_acme_root: /srv/www/acme
+
+# Lab only: download latest-<major> (checked against its .sha256) and run maintenance:install
+# when the code is missing. Never in production: there the code and data come from the backup.
+nextcloud_install: false
+nextcloud_major: 35
+nextcloud_admin_user: admin
+nextcloud_admin_password: ""          # lab only, from the lab vault
+
+nextcloud_db_host: 127.0.0.1
+nextcloud_db_name: nextcloud
+nextcloud_db_user: nextcloud
+nextcloud_db_password: ""             # secret, from ansible-vault (used only by the lab install)
+
+# Valkey: file locking and distributed cache (APCu is the local cache)
+nextcloud_redis_host: 127.0.0.1
+nextcloud_redis_port: 6379
+nextcloud_redis_password: ""          # secret, from ansible-vault
+
+nextcloud_phone_region: DE
+nextcloud_maintenance_window_start: 1 # UTC hour; heavy background jobs run in the 4 hours after it
+nextcloud_loglevel: 2
+nextcloud_twofactor_enforced_groups: [admin]
+
+# Outgoing mail through the local postfix (role mail_relay): no authentication on 127.0.0.1:25
+nextcloud_mail_from_address: nextcloud
+nextcloud_mail_domain: example.org
+
+# Apps that must be installed and enabled (shipped or from the app store)
+nextcloud_apps:
+  - twofactor_totp
+
+# Weekly core patch releases and app updates (script nextcloud-update)
+nextcloud_update_on_calendar: "Mon *-*-* 04:55"
+nextcloud_notify_prefix: "{{ notifications_prefix | default('vps') }}"
+
+# Packages the role itself needs (jq: nextcloud-update; bzip2: unpacking the release)
+nextcloud_packages:
+  - jq
+  - bzip2

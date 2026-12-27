@@ -1,0 +1,15 @@
+/var/log/nginx/*.log {
+    su nginx nginx
+    compress
+    dateext
+    maxage {{ nginx_log_maxage }}
+    rotate {{ nginx_log_rotate }}
+    {{ nginx_log_frequency }}
+    missingok
+    notifempty
+    delaycompress
+    lastaction
+      # "-s reopen" will use the pid file passed in the config file or the compiled in default path
+      [ -f /run/nginx.pid ] && /usr/sbin/nginx -s reopen
+    endscript
+}

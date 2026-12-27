@@ -1,0 +1,41 @@
+---
+- name: Install certbot and its renewal timer
+  community.general.zypper:
+    name: "{{ certbot_packages }}"
+    state: present
+
+- name: Create the ACME webroot (served by nginx on port 80)
+  ansible.builtin.file:
+    path: "{{ certbot_webroot }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create the deploy hook directory
+  ansible.builtin.file:
+    path: /etc/letsencrypt/renewal-hooks/deploy
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Runs once per renewed certificate; without it nginx keeps serving the old one until a reload
+- name: Reload nginx after each renewal
+  ansible.builtin.copy:
+    src: reload-nginx
+    dest: /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Enable the renewal timer
+  ansible.builtin.systemd_service:
+    name: certbot-renew.timer
+    enabled: true
+    state: started
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Create self-signed certificates where none exists (lab only)
+  ansible.builtin.include_tasks: self-signed.yml
+  when: certbot_self_signed | bool

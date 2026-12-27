@@ -17,3 +17,19 @@ mail_relay_myhostname: node1.lab.invalid
 # admin_shell: ble.sh and Neovim for the lab's admin users, a small sample configuration
 admin_shell_users: [ansible, root]
 admin_shell_nvim_config_dir: "{{ inventory_dir }}/files/nvim"
+
+# web stack: names that cannot exist, self-signed certificates at the Let's Encrypt paths, a fresh
+# Nextcloud from the release. Tested on node1 with: curl -k --resolve <name>:443:127.0.0.1 https://<name>/
+nginx_static_sites:
+  - name: site.lab.invalid
+    aliases: [www.site.lab.invalid]
+nginx_placeholder_pages: true
+certbot_self_signed: true
+nextcloud_host: cloud.lab.invalid
+nextcloud_aliases: []
+nextcloud_install: true
+nextcloud_db_password: "{{ vault_nextcloud_lab_db_password | default('') }}"
+nextcloud_redis_password: "{{ vault_valkey_lab_password | default('') }}"
+nextcloud_admin_password: "{{ vault_nextcloud_lab_admin_password | default('') }}"
+nextcloud_mail_domain: lab.invalid
+nextcloud_apps: [twofactor_totp, notes]     # notes: one app from the app store

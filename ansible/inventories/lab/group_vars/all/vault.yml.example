@@ -9,3 +9,7 @@ vault_wireguard_backup1_private_key: replace-with-wg-genkey-output
 vault_wireguard_lab_preshared_key: replace-with-wg-genpsk-output
 # mail_relay (lab only, the relay host does not exist): openssl rand -base64 24
 vault_mail_relay_lab_password: replace-with-a-random-string
+# web stack (lab only): openssl rand -base64 24 | tr -d '/+='
+vault_nextcloud_lab_db_password: replace-with-a-random-string
+vault_valkey_lab_password: replace-with-a-random-string
+vault_nextcloud_lab_admin_password: replace-with-a-random-string

@@ -1,0 +1,17 @@
+---
+# A changed timer only takes effect after a restart; restarting a timer does not run the job
+- name: Reload systemd and restart the Nextcloud timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: restarted
+    daemon_reload: true
+  loop:
+    - nextcloud-cron.timer
+    - nextcloud-update.timer
+  when: nextcloud_occ_stat.stat.exists
+
+# Only after a rule change, not on every run: the data directory can hold millions of files
+- name: Apply changed Nextcloud file contexts
+  ansible.builtin.command:
+    argv: "{{ ['restorecon', '-R', nextcloud_data_dir] + ([nextcloud_dir] if nextcloud_occ_stat.stat.exists else []) }}"
+  changed_when: true

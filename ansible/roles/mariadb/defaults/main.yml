@@ -1,0 +1,23 @@
+---
+# MariaDB for local applications: listens on 127.0.0.1 only, one database and user per application.
+
+mariadb_packages:
+  - mariadb
+  - mariadb-client
+
+# Drop-ins in /etc/my.cnf.d/<name>.cnf, [mysqld] section, one "key = value" line per setting
+# (in the order given). A change restarts MariaDB.
+mariadb_config_files:
+  - name: 10-local
+    settings:
+      bind-address: 127.0.0.1
+
+# Size of the InnoDB buffer pool, for a drop-in that uses it (see playbooks/group_vars/vps.yml)
+mariadb_innodb_buffer_pool_size: 128M
+
+# Databases with their own user (user@localhost, all privileges on that database only).
+# Created when missing; an existing user's password is never changed by this role.
+#   - name: app
+#     user: app
+#     password: "{{ vault_app_db_password }}"
+mariadb_databases: []

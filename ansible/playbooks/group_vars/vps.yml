@@ -60,3 +60,75 @@ notifications_on_failure_units:
 # Playbook group_vars override inventory group_vars: a site-specific list goes into host_vars.
 base_patterns:
   - documentation
+
+# Web stack: one Nextcloud on MariaDB, Valkey and PHP-FPM behind nginx, plus static sites.
+# Inventories set the names (nginx_static_sites, nextcloud_host, nextcloud_aliases), sizes and secrets.
+certbot_certificates: "{{ nginx_static_sites + [{'name': nextcloud_host, 'aliases': nextcloud_aliases | default([])}] }}"
+
+mariadb_config_files:
+  - name: 10-local
+    settings:
+      bind-address: 127.0.0.1
+  - name: 20-nextcloud                      # what the Nextcloud admin manual asks for
+    settings:
+      transaction_isolation: READ-COMMITTED
+      binlog_format: ROW
+      character-set-server: utf8mb4
+      collation-server: utf8mb4_general_ci
+      innodb_buffer_pool_size: "{{ mariadb_innodb_buffer_pool_size }}"
+mariadb_databases:
+  - name: nextcloud
+    user: nextcloud
+    password: "{{ nextcloud_db_password | default('') }}"
+
+valkey_instances:
+  - name: nextcloud
+    port: 6379
+    password: "{{ nextcloud_redis_password | default('') }}"
+
+# PHP 8.5: OPcache is built in; Phar for the CLI updater (updater.phar), redis for Valkey
+php_fpm_packages: [php8, php8-fpm, php8-cli, php8-APCu, php8-bcmath, php8-bz2, php8-ctype, php8-curl,
+                   php8-dom, php8-exif, php8-fileinfo, php8-gd, php8-gmp, php8-iconv, php8-intl,
+                   php8-mbstring, php8-mysql, php8-openssl, php8-pcntl, php8-pdo, php8-phar, php8-posix,
+                   php8-redis, php8-sodium, php8-sysvsem, php8-xmlreader, php8-xmlwriter, php8-zip,
+                   php8-zlib]
+php_fpm_ini_files:
+  - name: 30-nextcloud
+    settings:
+      opcache.enable: 1
+      opcache.interned_strings_buffer: 32
+      opcache.memory_consumption: 256
+      opcache.max_accelerated_files: 20000
+      opcache.revalidate_freq: 60
+      opcache.save_comments: 1
+      apc.enable_cli: 1                     # occ and cron need APCu on the CLI too
+      memory_limit: 512M
+      pcre.jit: 0                           # JIT needs execmem, which SELinux denies for httpd_t
+php_fpm_pools:
+  - name: nextcloud
+    user: nextcloud
+    home: "/srv/www/vhosts/{{ nextcloud_host }}"
+    settings:
+      user: nextcloud
+      group: nextcloud
+      listen: /run/php-fpm/nextcloud.sock   # Unix socket instead of TCP 9000: only nginx can talk to it
+      listen.owner: nginx
+      listen.group: nginx
+      listen.mode: "0660"
+      pm: dynamic
+      pm.max_children: 16
+      pm.start_servers: 4
+      pm.min_spare_servers: 2
+      pm.max_spare_servers: 6
+      pm.max_requests: 500
+      env[HOSTNAME]: $HOSTNAME              # FPM clears the environment by default
+      env[PATH]: /usr/local/bin:/usr/bin:/bin
+      env[TMP]: /tmp
+      env[TMPDIR]: /tmp
+      env[TEMP]: /tmp
+      php_admin_value[memory_limit]: 512M
+      php_admin_value[upload_max_filesize]: 16G
+      php_admin_value[post_max_size]: 16G
+      php_admin_value[max_execution_time]: 3600
+      php_admin_value[max_input_time]: 3600
+      php_admin_value[output_buffering]: 0

@@ -7,3 +7,5 @@ vault_borg_client_passphrase: replace-with-the-repository-passphrase
 vault_wireguard_private_key: replace-with-the-private-key-of-the-existing-connection
 vault_wireguard_preshared_key: replace-with-the-pre-shared-key-of-the-existing-connection
 vault_mail_relay_password: replace-with-the-provider-app-password
+vault_nextcloud_db_password: replace-with-the-password-in-config.php-dbpassword
+vault_valkey_nextcloud_password: replace-with-the-requirepass-of-the-valkey-instance

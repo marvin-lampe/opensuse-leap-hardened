@@ -1,0 +1,49 @@
+# Static website {{ item.name }}: ACME + redirect on 80, the site on 443 (aliases redirect to {{ item.name }}).
+# The content in {{ nginx_sites_root }}/{{ item.name }}/htdocs is not managed here (it comes from the backup).
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ ([item.name] + item.aliases | default([])) | join(' ') }};
+
+    location ^~ /.well-known/acme-challenge/ {
+        root {{ nginx_acme_root }};          # certbot --webroot -w {{ nginx_acme_root }}
+    }
+    location / {
+        return 301 https://{{ item.name }}$request_uri;
+    }
+}
+{% if item.name in nginx_certificates_present %}
+{% if item.aliases | default([]) %}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    include /etc/nginx/snippets/block-ai-bots.conf;
+    http2 on;
+    server_name {{ item.aliases | join(' ') }};
+    ssl_certificate     /etc/letsencrypt/live/{{ item.name }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ item.name }}/privkey.pem;
+    include /etc/nginx/snippets/security-headers.conf;
+    return 301 https://{{ item.name }}$request_uri;
+}
+{% endif %}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    include /etc/nginx/snippets/block-ai-bots.conf;
+    http2 on;
+    server_name {{ item.name }};
+    ssl_certificate     /etc/letsencrypt/live/{{ item.name }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ item.name }}/privkey.pem;
+    include /etc/nginx/snippets/security-headers.conf;
+
+    root {{ nginx_sites_root }}/{{ item.name }}/htdocs;
+    expires $html_expires;           # conf.d/40-html-nocache.conf
+    index index.html;
+}
+{% else %}
+
+# No certificate in /etc/letsencrypt/live/{{ item.name }}/ yet: HTTPS follows once it exists
+# (certbot, or the restore from the backup) and the role runs again.
+{% endif %}

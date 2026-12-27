@@ -1,0 +1,78 @@
+---
+- name: Fail early on a database without a password
+  ansible.builtin.assert:
+    that:
+      - item.password | default('') | length > 0
+    fail_msg: "mariadb_databases: '{{ item.name }}' has no password (set it from ansible-vault)"
+    quiet: true
+  loop: "{{ mariadb_databases }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+
+- name: Install MariaDB
+  community.general.zypper:
+    name: "{{ mariadb_packages }}"
+    state: present
+
+- name: Install the server drop-ins
+  ansible.builtin.template:
+    src: drop-in.cnf.j2
+    dest: "/etc/my.cnf.d/{{ item.name }}.cnf"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ mariadb_config_files }}"
+  loop_control:
+    label: "{{ item.name }}"
+  notify: Restart MariaDB
+
+- name: Enable and start MariaDB
+  ansible.builtin.systemd_service:
+    name: mariadb.service
+    enabled: true
+    state: started
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Apply changed drop-ins before databases are created
+  ansible.builtin.meta: flush_handlers
+
+# root connects through the Unix socket (unix_socket authentication), no password involved.
+# Each line: database exists, user exists, user has privileges on the database (1 = yes).
+- name: Check which databases, users and grants exist
+  ansible.builtin.command:
+    argv: [mariadb, --batch, --skip-column-names]
+    stdin: >-
+      SELECT
+      (SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = '{{ item.name }}'),
+      (SELECT COUNT(*) FROM mysql.user WHERE User = '{{ item.user }}' AND Host = 'localhost'),
+      (SELECT COUNT(*) FROM mysql.db WHERE Db = '{{ item.name }}' AND User = '{{ item.user }}' AND Host = 'localhost');
+  loop: "{{ mariadb_databases }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: mariadb_existing
+  changed_when: false
+  check_mode: false
+  ignore_errors: "{{ ansible_check_mode }}"
+
+# The password goes in on stdin, never on the command line (process list), base64-encoded and
+# quoted by QUOTE(): any character is safe. IF NOT EXISTS keeps an existing user's password.
+- name: Create missing databases, users and grants
+  ansible.builtin.command:
+    argv: [mariadb, --batch]
+    stdin: |
+      CREATE DATABASE IF NOT EXISTS `{{ item.item.name }}` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+      SET @pw = CONVERT(FROM_BASE64('{{ item.item.password | b64encode }}') USING utf8mb4);
+      SET @sql = CONCAT("CREATE USER IF NOT EXISTS '{{ item.item.user }}'@'localhost' IDENTIFIED BY ", QUOTE(@pw));
+      PREPARE create_user FROM @sql;
+      EXECUTE create_user;
+      DEALLOCATE PREPARE create_user;
+      GRANT ALL PRIVILEGES ON `{{ item.item.name }}`.* TO '{{ item.item.user }}'@'localhost';
+  loop: "{{ mariadb_existing.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when:
+    - item.stdout is defined
+    - item.stdout | trim | split("\t") != ["1", "1", "1"]
+  changed_when: true
+  no_log: true

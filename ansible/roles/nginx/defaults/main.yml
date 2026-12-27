@@ -1,0 +1,24 @@
+---
+# nginx: base configuration, conf.d snippets (anonymised access log, no kernel TLS, AI crawler block,
+# HTML revalidation), header snippets, a catch-all that drops scanners, and static sites.
+# Application vhosts (Nextcloud) come from their own roles and use the handler of this role.
+
+nginx_packages:
+  - nginx
+
+# Static sites: ACME + redirect on 80, aliases redirect to the name on 443, the certificate from
+# /etc/letsencrypt/live/<name>/. A site's HTTPS blocks are written only once its certificate exists.
+#   - name: example.org
+#     aliases: [www.example.org]
+nginx_static_sites: []
+
+nginx_sites_root: /srv/www/vhosts
+nginx_acme_root: /srv/www/acme
+
+# Lab only: put a small index.html into an empty site directory
+nginx_placeholder_pages: false
+
+# /etc/logrotate.d/nginx (package defaults: size=+4096k, rotate 99, maxage 365)
+nginx_log_frequency: daily
+nginx_log_rotate: 6
+nginx_log_maxage: 7

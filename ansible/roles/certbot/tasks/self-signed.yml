@@ -1,0 +1,50 @@
+---
+- name: Create the certificate directories
+  ansible.builtin.file:
+    path: "/etc/letsencrypt/live/{{ item.name }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop: "{{ certbot_certificates }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+# ECDSA like the production certificates; "creates" keeps an existing one
+- name: Create a self-signed certificate for each name and its aliases
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -x509
+      - -newkey
+      - ec
+      - -pkeyopt
+      - ec_paramgen_curve:prime256v1
+      - -noenc
+      - -days
+      - "{{ certbot_self_signed_days }}"
+      - -subj
+      - "/CN={{ item.name }}"
+      - -addext
+      - "subjectAltName={{ ([item.name] + item.aliases | default([])) | map('regex_replace', '^', 'DNS:') | join(',') }}"
+      - -keyout
+      - privkey.pem
+      - -out
+      - fullchain.pem
+    chdir: "/etc/letsencrypt/live/{{ item.name }}"
+    creates: "/etc/letsencrypt/live/{{ item.name }}/fullchain.pem"
+  loop: "{{ certbot_certificates }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Keep the private keys root-only
+  ansible.builtin.file:
+    path: "/etc/letsencrypt/live/{{ item.name }}/privkey.pem"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: "{{ certbot_certificates }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: not ansible_check_mode

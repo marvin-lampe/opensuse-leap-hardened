@@ -1,0 +1,42 @@
+---
+nextcloud_occ: [runuser, -u, "{{ nextcloud_user }}", --, php, "{{ nextcloud_dir }}/occ"]
+
+# openSUSE's policy declares /srv/www equivalent to /var/www and refuses file context rules written
+# for /srv/www/...: the rules are written for /var/www/... and apply to /srv/www too.
+nextcloud_selinux_dir: "{{ nextcloud_dir | regex_replace('^/srv/www/', '/var/www/') }}"
+
+# Writable for the web process: data, config, apps, .well-known, .htaccess/.user.ini. The code stays
+# read-only for httpd_t, so a compromised PHP process cannot change it (see selinux/README.md).
+nextcloud_selinux_fcontexts:
+  - '{{ nextcloud_data_dir | replace(".", "\.") }}(/.*)?'
+  - '{{ nextcloud_selinux_dir | replace(".", "\.") }}/(config|apps|\.well-known)(/.*)?'
+  - '{{ nextcloud_selinux_dir | replace(".", "\.") }}/(\.htaccess|\.user\.ini)'
+
+# System config this role manages, compared with "occ config:system:get" and written with
+# "occ config:import" only where it differs. Secrets (redis) are handled in a separate step.
+nextcloud_system_config:
+  trusted_domains: "{{ [nextcloud_host] + nextcloud_aliases }}"
+  overwrite.cli.url: "https://{{ nextcloud_host }}"
+  overwriteprotocol: https
+  default_phone_region: "{{ nextcloud_phone_region }}"
+  maintenance_window_start: "{{ nextcloud_maintenance_window_start | int }}"
+  loglevel: "{{ nextcloud_loglevel | int }}"
+  memcache.local: '\OC\Memcache\APCu'
+  memcache.distributed: '\OC\Memcache\Redis'
+  memcache.locking: '\OC\Memcache\Redis'
+  skeletondirectory: ""               # new accounts start empty: no sample files ...
+  templatedirectory: ""               # ... and no sample templates
+  twofactor_enforced: "true"          # a string, as the admin settings page stores it
+  twofactor_enforced_groups: "{{ nextcloud_twofactor_enforced_groups }}"
+  twofactor_enforced_excluded_groups: []
+  mail_smtpmode: smtp
+  mail_smtphost: 127.0.0.1
+  mail_smtpport: 25
+  mail_smtpauth: false
+  mail_from_address: "{{ nextcloud_mail_from_address }}"
+  mail_domain: "{{ nextcloud_mail_domain }}"
+
+nextcloud_redis_config:
+  host: "{{ nextcloud_redis_host }}"
+  port: "{{ nextcloud_redis_port | int }}"
+  password: "{{ nextcloud_redis_password }}"

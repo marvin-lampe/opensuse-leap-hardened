@@ -65,3 +65,19 @@ monitoring_home_watch_extra_tls: []         # e.g. [{port: 8448, label: Matrix}]
 # inventory as an inventory source, a JSON lock file included
 admin_shell_users: [admin, root]
 admin_shell_nvim_config_dir: "{{ inventory_dir }}/../files/nvim"
+
+# web stack: static sites (content from the backup), Nextcloud (code and data from the backup).
+# The secrets must equal the ones in the running setup: config.php (dbpassword, redis password)
+# and the requirepass line of /etc/valkey/nextcloud.conf.
+nginx_static_sites:
+  - name: example.org
+    aliases: [www.example.org]
+nextcloud_host: cloud.example.org
+nextcloud_aliases: []
+nextcloud_db_password: "{{ vault_nextcloud_db_password | default('') }}"
+nextcloud_redis_password: "{{ vault_valkey_nextcloud_password | default('') }}"
+nextcloud_mail_from_address: admin
+nextcloud_mail_domain: example.org
+nextcloud_apps: [calendar, contacts, deck, notes, tasks, twofactor_totp]
+nextcloud_update_on_calendar: "Mon *-*-* 04:55"   # after the backup and the reboot window
+mariadb_innodb_buffer_pool_size: 1G

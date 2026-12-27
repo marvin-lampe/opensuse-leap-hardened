@@ -1,0 +1,84 @@
+---
+- name: Fail early on an instance without a usable password
+  ansible.builtin.assert:
+    that:
+      - item.password | default('') | length >= 16
+      - item.password is match('^[A-Za-z0-9+/=_-]+$')
+    fail_msg: "valkey_instances: '{{ item.name }}' needs a password of 16+ characters from A-Z a-z 0-9 + / = _ -"
+    quiet: true
+  loop: "{{ valkey_instances }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+
+- name: Install Valkey
+  community.general.zypper:
+    name: "{{ valkey_packages }}"
+    state: present
+
+# An existing configuration is kept (force: false); only the lines below are managed
+- name: Start each instance's configuration from the package example
+  ansible.builtin.copy:
+    src: "{{ valkey_example_config }}"
+    dest: "/etc/valkey/{{ item.name }}.conf"
+    remote_src: true
+    force: false
+    owner: root
+    group: valkey
+    mode: "0640"
+  loop: "{{ valkey_instances }}"
+  loop_control:
+    label: "{{ item.name }}"
+  notify: Restart the Valkey instances
+
+- name: Create each instance's data directory
+  ansible.builtin.file:
+    path: "/var/lib/valkey/{{ item.name }}"
+    state: directory
+    owner: valkey
+    group: valkey
+    mode: "0750"
+  loop: "{{ valkey_instances }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+# File names after the instance: the example's "default" paths would clash with a second instance
+- name: Set listener, supervision and the instance's own paths
+  ansible.builtin.lineinfile:
+    path: "/etc/valkey/{{ item.0.name }}.conf"
+    regexp: "^{{ item.1 }} "
+    line: "{{ item.1 }} {{ valkey_values[item.1] }}"
+  vars:
+    valkey_managed_keys: [bind, port, supervised, daemonize, pidfile, logfile, dir]
+    valkey_values:
+      bind: "{{ valkey_bind }}"
+      port: "{{ item.0.port }}"
+      supervised: systemd
+      daemonize: "no"
+      pidfile: "/run/valkey/{{ item.0.name }}.pid"
+      logfile: "/var/log/valkey/{{ item.0.name }}.log"
+      dir: "/var/lib/valkey/{{ item.0.name }}/"
+  loop: "{{ valkey_instances | product(valkey_managed_keys) | list }}"
+  loop_control:
+    label: "{{ item.0.name }}: {{ item.1 }}"
+  notify: Restart the Valkey instances
+
+# Separate task: no_log keeps the password out of the output and out of --diff
+- name: Set each instance's password
+  ansible.builtin.lineinfile:
+    path: "/etc/valkey/{{ item.name }}.conf"
+    regexp: "^requirepass "
+    line: "requirepass {{ item.password }}"
+  loop: "{{ valkey_instances }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+  notify: Restart the Valkey instances
+
+- name: Enable and start the instances
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: "{{ ['valkey.target'] + valkey_instances | map(attribute='name') | map('regex_replace', '^(.*)$', 'valkey@\\1.service') | list }}"
+  ignore_errors: "{{ ansible_check_mode }}"

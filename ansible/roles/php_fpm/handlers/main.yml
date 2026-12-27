@@ -1,0 +1,12 @@
+---
+# Reload re-reads pools and ini files without dropping requests in flight
+- name: Reload PHP-FPM
+  ansible.builtin.systemd_service:
+    name: php-fpm.service
+    state: reloaded
+
+- name: Restart PHP-FPM
+  ansible.builtin.systemd_service:
+    name: php-fpm.service
+    state: restarted
+    daemon_reload: true

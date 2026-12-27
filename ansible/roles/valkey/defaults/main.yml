@@ -1,0 +1,17 @@
+---
+# Valkey (Redis-compatible, BSD-licensed) as systemd template instances valkey@<name>.
+# Each instance starts from the package example configuration; this role only sets the lines below.
+
+valkey_packages:
+  - valkey
+
+valkey_example_config: /etc/valkey/default.conf.example
+
+# One instance per application, on localhost with a password.
+# The password is written unquoted: letters, digits and + / = _ - only (e.g. openssl rand -base64 32).
+#   - name: app
+#     port: 6379
+#     password: "{{ vault_valkey_app_password }}"
+valkey_instances: []
+
+valkey_bind: 127.0.0.1 -::1

@@ -1,0 +1,123 @@
+---
+- name: Install nginx
+  community.general.zypper:
+    name: "{{ nginx_packages }}"
+    state: present
+
+# The package's nginx.conf with its stock "localhost" server commented out: default_server only
+# decides for unknown names, so that block still answered "Host: localhost"
+- name: Install the main configuration
+  ansible.builtin.copy:
+    src: nginx.conf
+    dest: /etc/nginx/nginx.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Check and reload nginx
+
+- name: Install the http-level configuration (conf.d)
+  ansible.builtin.copy:
+    src: "conf.d/{{ item }}"
+    dest: "/etc/nginx/conf.d/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - 05-anon-log.conf
+    - 10-hardening.conf
+    - 15-no-ktls.conf
+    - 20-charset.conf
+    - 30-ai-bots.conf
+    - 40-html-nocache.conf
+  notify: Check and reload nginx
+
+- name: Create the snippet directory
+  ansible.builtin.file:
+    path: /etc/nginx/snippets
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the snippets (headers, AI crawler block)
+  ansible.builtin.copy:
+    src: "snippets/{{ item }}"
+    dest: "/etc/nginx/snippets/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - block-ai-bots.conf
+    - nextcloud-headers.conf
+    - security-headers.conf
+  notify: Check and reload nginx
+
+- name: Install the catch-all (bare IP, unknown names)
+  ansible.builtin.copy:
+    src: 00-default.conf
+    dest: /etc/nginx/vhosts.d/00-default.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Check and reload nginx
+
+- name: Create the site directories (content is not managed)
+  ansible.builtin.file:
+    path: "{{ nginx_sites_root }}/{{ item.name }}/htdocs"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ nginx_static_sites }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Put a placeholder page into empty sites (lab only)
+  ansible.builtin.copy:
+    content: "<!doctype html><title>{{ item.name }}</title><p>{{ item.name }}</p>\n"
+    dest: "{{ nginx_sites_root }}/{{ item.name }}/htdocs/index.html"
+    force: false
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ nginx_static_sites }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: nginx_placeholder_pages | bool
+
+- name: Check which sites have a certificate
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ item.name }}/fullchain.pem"
+  loop: "{{ nginx_static_sites }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: nginx_certificate_stat
+
+- name: Install the static sites
+  ansible.builtin.template:
+    src: static-site.conf.j2
+    dest: "/etc/nginx/vhosts.d/{{ item.name }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    nginx_certificates_present: "{{ nginx_certificate_stat.results | selectattr('stat.exists') | map(attribute='item.name') | list }}"
+  loop: "{{ nginx_static_sites }}"
+  loop_control:
+    label: "{{ item.name }}"
+  notify: Check and reload nginx
+
+- name: Install the log rotation
+  ansible.builtin.template:
+    src: logrotate-nginx.j2
+    dest: /etc/logrotate.d/nginx
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Enable and start nginx
+  ansible.builtin.systemd_service:
+    name: nginx.service
+    enabled: true
+    state: started
+  ignore_errors: "{{ ansible_check_mode }}"

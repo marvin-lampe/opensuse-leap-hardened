@@ -1,0 +1,28 @@
+---
+# PHP-FPM with one pool per application: own system user, Unix socket for nginx only.
+# The package's stock pool (www, TCP 127.0.0.1:9000) is disabled.
+
+php_fpm_packages:
+  - php8-fpm
+  - php8-cli
+
+# ini drop-ins in /etc/php8/conf.d/<name>.ini (read by CLI and FPM), one "key=value" line per setting
+#   - name: 30-app
+#     settings:
+#       memory_limit: 512M
+php_fpm_ini_files: []
+
+# Pools in /etc/php8/fpm/php-fpm.d/<name>.conf, one "key = value" line per setting (in the order given).
+# The role creates the pool's system user and group (no login shell) with the given home directory.
+#   - name: app
+#     user: app
+#     home: /srv/www/vhosts/app.example.org
+#     settings:
+#       user: app
+#       group: app
+#       listen: /run/php-fpm/app.sock
+#       ...
+php_fpm_pools: []
+
+# The socket directory /run/php-fpm, created by systemd on every start
+php_fpm_runtime_directory: php-fpm

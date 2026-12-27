@@ -1,0 +1,16 @@
+---
+# Other roles (nextcloud) notify "nginx configuration changed" for their vhosts.
+# nginx -t first: a broken configuration fails the run and the running nginx keeps the old one.
+- name: Check and reload nginx
+  ansible.builtin.command:
+    argv: [nginx, -t, -q]
+  changed_when: false
+  listen: nginx configuration changed
+
+- name: Reload nginx
+  ansible.builtin.systemd_service:
+    name: nginx.service
+    state: reloaded
+  listen:
+    - Check and reload nginx
+    - nginx configuration changed

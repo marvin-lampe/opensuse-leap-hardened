@@ -1,0 +1,75 @@
+---
+# Lab only (nextcloud_install). The release is checked against the .sha256 published next to it.
+- name: Create the vhost directory
+  ansible.builtin.file:
+    path: "{{ nextcloud_dir | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Check whether the code is there
+  ansible.builtin.stat:
+    path: "{{ nextcloud_dir }}/occ"
+  register: nextcloud_install_stat
+
+- name: Download, verify and unpack the release
+  when: not nextcloud_install_stat.stat.exists
+  block:
+    - name: Download the release
+      ansible.builtin.get_url:
+        url: "https://download.nextcloud.com/server/releases/latest-{{ nextcloud_major }}.tar.bz2"
+        checksum: "sha256:https://download.nextcloud.com/server/releases/latest-{{ nextcloud_major }}.tar.bz2.sha256"
+        dest: "/root/nextcloud-latest-{{ nextcloud_major }}.tar.bz2"
+        owner: root
+        group: root
+        mode: "0600"
+
+    # The archive holds a top-level "nextcloud" directory; the code belongs to the web user
+    # (updater.phar replaces it), SELinux keeps it read-only for the web process
+    - name: Unpack the release
+      ansible.builtin.unarchive:
+        src: "/root/nextcloud-latest-{{ nextcloud_major }}.tar.bz2"
+        dest: "{{ nextcloud_dir | dirname }}"
+        remote_src: true
+        owner: "{{ nextcloud_user }}"
+        group: "{{ nextcloud_user }}"
+        creates: "{{ nextcloud_dir }}/occ"
+
+    - name: Remove the archive
+      ansible.builtin.file:
+        path: "/root/nextcloud-latest-{{ nextcloud_major }}.tar.bz2"
+        state: absent
+
+- name: Check whether Nextcloud is installed
+  ansible.builtin.command:
+    argv: "{{ nextcloud_occ + ['status', '--output=json'] }}"
+  register: nextcloud_install_status
+  changed_when: false
+  check_mode: false
+
+# Lab only: the passwords are arguments here (visible in the process list for the seconds the
+# install runs); production never runs this
+- name: Install Nextcloud
+  ansible.builtin.command:
+    argv: "{{ nextcloud_occ + ['maintenance:install',
+              '--database=mysql',
+              '--database-host=' ~ nextcloud_db_host,
+              '--database-name=' ~ nextcloud_db_name,
+              '--database-user=' ~ nextcloud_db_user,
+              '--database-pass=' ~ nextcloud_db_password,
+              '--admin-user=' ~ nextcloud_admin_user,
+              '--admin-pass=' ~ nextcloud_admin_password,
+              '--data-dir=' ~ nextcloud_data_dir] }}"
+  when: not (nextcloud_install_status.stdout | regex_search('[{].*[}]') | from_json).installed
+  changed_when: true
+  no_log: true
+
+- name: Finish a fresh installation (indices, expensive repairs)
+  ansible.builtin.command:
+    argv: "{{ nextcloud_occ + item }}"
+  loop:
+    - [db:add-missing-indices]
+    - [maintenance:repair, --include-expensive]
+  when: not (nextcloud_install_status.stdout | regex_search('[{].*[}]') | from_json).installed
+  changed_when: true

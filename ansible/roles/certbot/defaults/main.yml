@@ -1,0 +1,20 @@
+---
+# Let's Encrypt with the webroot method: nginx serves /.well-known/acme-challenge/ from the webroot
+# on port 80, certbot-renew.timer renews, a deploy hook reloads nginx after each renewal.
+
+certbot_packages:
+  - python313-certbot
+  - certbot-systemd-timer
+
+certbot_webroot: /srv/www/acme
+
+# Certificates, each named after its first domain (/etc/letsencrypt/live/<name>/):
+#   - name: example.org
+#     aliases: [www.example.org]
+certbot_certificates: []
+
+# Lab only: create a self-signed certificate at the Let's Encrypt paths where none exists, so the
+# nginx configuration is the same as in production. Never in production: certbot cannot take over
+# a live/<name>/ directory it did not create.
+certbot_self_signed: false
+certbot_self_signed_days: 365

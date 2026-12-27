@@ -1,0 +1,7 @@
+[Unit]
+Description=Nextcloud app updates + automatic core patch releases
+OnFailure=notify-failure@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nextcloud-update

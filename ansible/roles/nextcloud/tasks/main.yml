@@ -1,0 +1,70 @@
+---
+- name: Fail early without the secrets the configuration needs
+  ansible.builtin.assert:
+    that:
+      - nextcloud_redis_password | length > 0
+      - not nextcloud_install or nextcloud_db_password | length > 0
+      - not nextcloud_install or nextcloud_admin_password | length > 0
+    fail_msg: "nextcloud: set nextcloud_redis_password (and for the lab install nextcloud_db_password, nextcloud_admin_password) from ansible-vault"
+    quiet: true
+
+- name: Install the tools the role and its scripts need
+  community.general.zypper:
+    name: "{{ nextcloud_packages }}"
+    state: present
+
+- name: Create the data directory
+  ansible.builtin.file:
+    path: "{{ nextcloud_data_dir }}"
+    state: directory
+    owner: "{{ nextcloud_user }}"
+    group: "{{ nextcloud_user }}"
+    mode: "0750"
+
+- name: Download and install the release (lab only)
+  ansible.builtin.include_tasks: install.yml
+  when: nextcloud_install | bool
+
+- name: Check whether the code is there
+  ansible.builtin.stat:
+    path: "{{ nextcloud_dir }}/occ"
+  register: nextcloud_occ_stat
+
+# Production before a restore: contexts, vhost and units are prepared, everything that needs the
+# code waits for the next run (a timer firing every 5 minutes into missing code would only alert)
+- name: Note a missing installation
+  ansible.builtin.debug:
+    msg: "No Nextcloud code in {{ nextcloud_dir }}: restore it from the backup, then run the role again."
+  when: not nextcloud_occ_stat.stat.exists
+
+- name: Label data, config and apps writable for the web process
+  community.general.sefcontext:
+    target: "{{ item }}"
+    setype: httpd_sys_rw_content_t
+    ftype: a
+    state: present
+  loop: "{{ nextcloud_selinux_fcontexts }}"
+  notify: Apply changed Nextcloud file contexts
+
+- name: Check for the certificate
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ nextcloud_host }}/fullchain.pem"
+  register: nextcloud_certificate_stat
+
+- name: Install the vhost
+  ansible.builtin.template:
+    src: nextcloud-vhost.conf.j2
+    dest: "/etc/nginx/vhosts.d/{{ nextcloud_host }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    nextcloud_certificate_present: "{{ nextcloud_certificate_stat.stat.exists }}"
+  notify: nginx configuration changed
+
+- name: Install the units, the update script and the sandboxing drop-ins
+  ansible.builtin.include_tasks: units.yml
+
+- name: Set the system config and apps
+  ansible.builtin.include_tasks: config.yml
+  when: nextcloud_occ_stat.stat.exists

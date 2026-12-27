@@ -23,6 +23,17 @@
     - mail_relay
     - cockpit_localhost
 
+- name: Web stack (database, cache, PHP, certificates, nginx, Nextcloud)
+  hosts: vps
+  become: true
+  roles:
+    - mariadb
+    - valkey
+    - certbot
+    - nginx
+    - php_fpm
+    - nextcloud
+
 - name: Backups (receiving side first, then the sending side)
   hosts: vps:homeserver
   become: true

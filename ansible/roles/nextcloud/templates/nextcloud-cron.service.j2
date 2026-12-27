@@ -1,0 +1,7 @@
+[Unit]
+Description=Nextcloud background jobs
+
+[Service]
+User={{ nextcloud_user }}
+ExecStart=/usr/bin/php -f {{ nextcloud_dir }}/cron.php
+KillMode=process
