@@ -27,7 +27,7 @@ monitoring_home_watch_backup_repo: "/var/lib/{{ borg_server_user | default('borg
 # Off-site copy (role borg_offsite): warn in the morning report when the last successful copy is older
 # than this many days, or when none was recorded. Only where borg_offsite_server_address is set.
 monitoring_offsite_max_age_days: 30
-monitoring_offsite_stamp_file: /var/lib/borg-offsite/last-archive
+monitoring_offsite_stamp_file: /var/lib/borg-offsite/last-archive   # must match borg_offsite_stamp_file
 
 # Reachability test of this server's own internet connection: if it fails, stay quiet
 monitoring_connectivity_url: https://ntfy.sh

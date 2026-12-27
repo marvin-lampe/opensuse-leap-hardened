@@ -3,6 +3,8 @@
 Description=borg off-site copy {{ inventory_hostname }} -> {{ borg_offsite_ssh_alias }}
 After=network-online.target
 Wants=network-online.target
+# a failure here is a real error (switched off = exit 0): alert through the notifications role
+OnFailure=notify-failure@%n.service
 
 [Service]
 Type=oneshot

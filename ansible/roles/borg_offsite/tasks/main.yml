@@ -45,6 +45,9 @@
           IdentityFile {{ borg_offsite_ssh_key }}
           IdentitiesOnly yes
           ConnectTimeout 10
+          # notice a location switched off during a copy within about two minutes
+          ServerAliveInterval 30
+          ServerAliveCountMax 4
 
 - name: Exchange keys with an off-site location managed in the same run (lab)
   ansible.builtin.include_tasks: managed_server.yml

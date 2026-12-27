@@ -2,6 +2,8 @@
 # Managed by Ansible (role borg_offsite). Local changes are overwritten.
 # borg-offsite: copy to an off-site location that is only switched on now and then.
 #   - location not reachable -> nothing to do, exit 0 (the timer tries again later)
+#   - an error while the location is still reachable fails the unit (OnFailure= alert);
+#     an error because it was switched off during the run counts as "off"
 #   - at most one archive per day
 #   - no prune: the location accepts append-only writes
 #   - {{ borg_offsite_stamp_file }} is touched after a successful copy; the morning report reads its age
@@ -13,13 +15,24 @@ export BORG_PASSCOMMAND="cat /root/.config/borg/passphrase"
 host=${HOSTNAME%%.*}
 today=$(date +%F)
 
-if ! timeout 10 bash -c 'exec 3<>/dev/tcp/{{ borg_offsite_server_address }}/{{ borg_offsite_server_port }}' 2>/dev/null; then
+reachable() { timeout 10 bash -c 'exec 3<>/dev/tcp/{{ borg_offsite_server_address }}/{{ borg_offsite_server_port }}' 2>/dev/null; }
+# after an error: if the location is gone, it was switched off during the run -> not a failure
+went_away() {
+    if ! reachable; then
+        echo "off-site location went away during the run: continuing next time"
+        exit 0
+    fi
+}
+
+if ! reachable; then
     echo "off-site location not reachable: nothing to do"
     exit 0
 fi
 
 # the whole list first: grep -q would end the pipe early and pipefail would count that as "not found"
-archives=$(borg list --short)
+rc=0
+archives=$(borg list --short) || rc=$?
+[ "$rc" -eq 0 ] || { went_away; exit "$rc"; }
 if grep -qx "${host}-${today}_[0-9][0-9]:[0-9][0-9]" <<<"$archives"; then
     echo "today's archive exists already"
     touch {{ borg_offsite_stamp_file }}             # a complete archive of today exists: that is a success too
@@ -35,5 +48,5 @@ borg create --stats --compression zstd,6 --exclude-caches \
 {% endfor %}
     ::"${host}-${today}_$(date +%H:%M)" \
     {{ borg_offsite_paths | join(' ') }} || rc=$?
-[ "$rc" -le 1 ] || exit "$rc"
+[ "$rc" -le 1 ] || { went_away; exit "$rc"; }
 touch {{ borg_offsite_stamp_file }}

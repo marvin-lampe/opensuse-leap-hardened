@@ -171,6 +171,8 @@ losing them as well.
    `root/db-dump`, `home`, `etc/ssh` (the old host keys: fingerprints known everywhere stay
    valid) and `root/.ssh` (the backup's own key: the next nightly backup works without touching
    the home server again). Restart sshd for the old host key.
+   The off-site stamp (`/var/lib/borg-offsite/last-archive`) is not part of the restore: the
+   morning report says "none recorded yet" until the next off-site copy, which is correct.
 6. **`site.yml` again**, now through the tunnel as always. Then the checks from the drill, a
    browser login, and expect sync clients to report that the server was restored from a backup.
 7. **Afterwards.** Remove the temporary key on the home server. The home server's own off-site
