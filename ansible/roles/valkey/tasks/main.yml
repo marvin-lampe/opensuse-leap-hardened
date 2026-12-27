@@ -80,5 +80,5 @@
     name: "{{ item }}"
     enabled: true
     state: started
-  loop: "{{ ['valkey.target'] + valkey_instances | map(attribute='name') | map('regex_replace', '^(.*)$', 'valkey@\\1.service') | list }}"
+  loop: "{{ valkey_instances | map(attribute='name') | map('regex_replace', '^(.*)$', 'valkey@\\1.service') | list }}"
   ignore_errors: "{{ ansible_check_mode }}"
