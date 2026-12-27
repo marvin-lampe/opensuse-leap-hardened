@@ -1,0 +1,133 @@
+---
+- name: Check the request
+  ansible.builtin.assert:
+    that:
+      - ansible_play_hosts_all | length == 1
+      - borg_restore_repo | length > 0
+    fail_msg: "Restore one host at a time (restore_target) and set borg_restore_repo."
+    quiet: true
+
+- name: Check for the passphrase file (written by the role borg_client)
+  ansible.builtin.stat:
+    path: "{{ borg_restore_passphrase_file }}"
+  register: borg_restore_passphrase_stat
+
+- name: Fail without the passphrase file
+  ansible.builtin.assert:
+    that: borg_restore_passphrase_stat.stat.exists
+    fail_msg: "{{ borg_restore_passphrase_file }} is missing: run site.yml first (role borg_client writes it)."
+    quiet: true
+
+- name: Note the start
+  ansible.builtin.set_fact:
+    borg_restore_started: "{{ now(utc=true).timestamp() | int }}"
+
+- name: Restore
+  vars:
+    borg_restore_env:
+      BORG_REPO: "{{ borg_restore_repo }}"
+      BORG_PASSCOMMAND: "cat {{ borg_restore_passphrase_file }}"
+      BORG_RSH: >-
+        ssh -o BatchMode=yes{{ (' -i ' ~ borg_restore_ssh_key ~ ' -o IdentitiesOnly=yes') if borg_restore_ssh_key_src else '' }}{{
+        ' -o UserKnownHostsFile=/root/.ssh/borg-restore-known_hosts -o StrictHostKeyChecking=yes' if borg_restore_known_host else '' }}
+    borg_restore_occ: [runuser, -u, "{{ borg_restore_nextcloud_user }}", --, php, "{{ borg_restore_nextcloud_dir }}/occ"]
+  block:
+    - name: Copy the restore key
+      ansible.builtin.copy:
+        src: "{{ borg_restore_ssh_key_src }}"
+        dest: "{{ borg_restore_ssh_key }}"
+        owner: root
+        group: root
+        mode: "0600"
+      when: borg_restore_ssh_key_src | length > 0
+      no_log: true
+
+    - name: Write the repository's host key
+      ansible.builtin.copy:
+        content: "{{ borg_restore_known_host }}\n"
+        dest: /root/.ssh/borg-restore-known_hosts
+        owner: root
+        group: root
+        mode: "0600"
+      when: borg_restore_known_host | length > 0
+
+    - name: Find the archive (proves that repository, key and passphrase work)
+      ansible.builtin.command:
+        argv: [borg, list, --short, --last, "1", --glob-archives, "{{ borg_restore_archive_glob }}"]
+      environment: "{{ borg_restore_env }}"
+      register: borg_restore_list
+      changed_when: false
+
+    - name: Fail when no archive matches
+      ansible.builtin.assert:
+        that: borg_restore_archive | length > 0 or borg_restore_list.stdout | trim | length > 0
+        fail_msg: "No archive matches '{{ borg_restore_archive_glob }}' in {{ borg_restore_repo }}"
+        quiet: true
+
+    - name: Show what is restored
+      ansible.builtin.debug:
+        msg: "{{ borg_restore_archive or borg_restore_list.stdout | trim }}: {{ borg_restore_paths | join(', ') }}"
+
+    # Owners are restored by name, so users with other UIDs on the new server still match
+    - name: Extract the paths to /
+      ansible.builtin.command:
+        argv: "{{ ['borg', 'extract', '::' ~ (borg_restore_archive or borg_restore_list.stdout | trim)] + borg_restore_paths }}"
+        chdir: /
+      environment: "{{ borg_restore_env }}"
+      changed_when: true
+      async: 7200
+      poll: 15
+
+    # Only the listed databases, from a dump of all databases: the dump's header (character set,
+    # checks off), then each database's section up to the next "-- Current Database:" line
+    # No maintenance mode first: occ fails against the still empty database, and nothing uses
+    # Nextcloud yet (DNS elsewhere, its timers off until the next site.yml run)
+    - name: Import the databases from the dump
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          DB={{ item | quote }} perl -ne 'if (/^-- Current Database: `(.*)`$/) { $seen = 1; $in = ($1 eq $ENV{DB}) }
+          print if !$seen || $in' {{ borg_restore_dump | quote }} | mariadb
+        executable: /bin/bash
+      loop: "{{ borg_restore_databases }}"
+      changed_when: true
+
+    - name: Count the imported tables
+      ansible.builtin.command:
+        argv: [mariadb, --batch, --skip-column-names, -e, "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = '{{ item }}'"]
+      loop: "{{ borg_restore_databases }}"
+      register: borg_restore_tables
+      changed_when: false
+      failed_when: borg_restore_tables.stdout | int == 0
+
+    - name: Relabel the restored paths (SELinux)
+      ansible.builtin.command:
+        argv: "{{ ['restorecon', '-R'] + borg_restore_paths | map('regex_replace', '^', '/') | list }}"
+      changed_when: true
+
+    - name: Tell Nextcloud that its data was restored
+      ansible.builtin.command:
+        argv: "{{ borg_restore_occ + ['maintenance:data-fingerprint'] }}"
+      when: borg_restore_nextcloud_dir | length > 0
+      changed_when: true
+
+    - name: Drill - keep the copy from talking to the outside
+      ansible.builtin.command:
+        argv: "{{ borg_restore_occ + ['config:system:set', 'has_internet_connection', '--type=boolean', '--value=false'] }}"
+      when:
+        - borg_restore_drill | bool
+        - borg_restore_nextcloud_dir | length > 0
+      changed_when: true
+
+  always:
+    - name: Remove the restore key and the host key file
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ ([borg_restore_ssh_key] if borg_restore_ssh_key_src else []) + (['/root/.ssh/borg-restore-known_hosts'] if borg_restore_known_host else []) }}"
+
+- name: Report the duration
+  ansible.builtin.debug:
+    msg: >-
+      Restore finished in {{ ((now(utc=true).timestamp() | int - borg_restore_started | int) / 60) | round(1) }} min.
+      Next: site.yml (HTTPS, Nextcloud timers).

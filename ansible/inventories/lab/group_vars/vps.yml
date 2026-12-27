@@ -33,3 +33,14 @@ nextcloud_redis_password: "{{ vault_valkey_lab_password | default('') }}"
 nextcloud_admin_password: "{{ vault_nextcloud_lab_admin_password | default('') }}"
 nextcloud_mail_domain: lab.invalid
 nextcloud_apps: [twofactor_totp, notes]     # notes: one app from the app store
+
+# admin_users: one personal account (key login only: "!" = no password), the editor drop-in.
+# The key belongs to no one: its private half was discarded when it was made.
+admin_users_accounts:
+  - name: labadmin
+    groups: [wheel]
+    password_hash: "!"
+    keys:
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA+XE0rotXH9eaJtfZv7XcnsqoiqirfNispyXcXAz87h lab-only-no-private-key
+admin_users_sudoers:
+  10-editor: 'Defaults env_keep += "SYSTEMD_EDITOR"'

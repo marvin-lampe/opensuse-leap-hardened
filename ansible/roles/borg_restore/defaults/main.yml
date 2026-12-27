@@ -1,0 +1,38 @@
+---
+# Disaster recovery: restore data from the borg repository onto a server that site.yml has set up.
+# Run through playbooks/restore.yml only; never part of site.yml.
+
+# Repository, e.g. ssh://user@backup.example.org:2222/srv/backup/repo
+borg_restore_repo: ""
+
+# SSH key for the repository. With borg_restore_ssh_key_src (a path on the control node) the key is
+# copied to borg_restore_ssh_key and removed again at the end; empty = the target's own ssh config
+borg_restore_ssh_key: /root/.ssh/borg-restore
+borg_restore_ssh_key_src: ""
+
+# Host key of the repository host as a known_hosts line ("[host]:port ssh-ed25519 AAAA...");
+# empty = the target's known_hosts
+borg_restore_known_host: ""
+
+# The passphrase file the role borg_client writes (same repository, same passphrase): the
+# passphrase never appears on a command line or in the environment of a process
+borg_restore_passphrase_file: /root/.config/borg/passphrase
+
+# The newest archive matching the glob, unless borg_restore_archive names one
+borg_restore_archive: ""
+borg_restore_archive_glob: "*"
+
+# Paths inside the archive (relative, as borg stores them), extracted to /
+borg_restore_paths: [srv, etc/letsencrypt, root/db-dump]
+
+# Databases imported from the dump; the role mariadb has created them and their users
+borg_restore_dump: /root/db-dump/all.sql
+borg_restore_databases: [nextcloud]
+
+# Nextcloud: told that its data was restored (clients resync instead of trusting their state)
+borg_restore_nextcloud_dir: "{{ ('/srv/www/vhosts/' ~ nextcloud_host ~ '/nextcloud') if nextcloud_host is defined else '' }}"
+borg_restore_nextcloud_user: nextcloud
+
+# Drill on a copy of production: Nextcloud gets has_internet_connection=false (no app store,
+# no push notifications to real phones)
+borg_restore_drill: false

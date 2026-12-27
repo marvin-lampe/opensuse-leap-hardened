@@ -3,7 +3,7 @@
 # the same installer and default storage proposal as the production server.
 # Run as your user on the libvirt host (sudo is used where needed):
 #   ./install-vm.sh <name> [mac]        e.g. ./install-vm.sh node1 52:54:00:12:34:56
-# Needs: lab/agama/profile.json (from profile.json.example), the installer ISO
+# Needs: lab/agama/profile.json (from profile.json.example; AGAMA_PROFILE=<file> for another one), the installer ISO
 # (LEAP_ISO, default ~/Downloads/Leap-16.1-offline-installer-x86_64.install.iso), xorriso.
 # The profile reaches the installer on a small second CD-ROM labelled AGAMA
 # (inst.auto=label://AGAMA/profile.json): no network service on the host.
@@ -15,7 +15,7 @@ vm=${1:?usage: ./install-vm.sh <name> [mac]}
 mac=${2:-}
 iso=${LEAP_ISO:-$HOME/Downloads/Leap-16.1-offline-installer-x86_64.install.iso}
 here=$(cd "$(dirname "$0")" && pwd)
-profile=$here/agama/profile.json
+profile=${AGAMA_PROFILE:-$here/agama/profile.json}
 images=/var/lib/libvirt/images
 profile_iso=$images/$vm-agama-profile.iso
 

@@ -18,6 +18,7 @@ lab/                           # ctrl from the cloud image (create-vms.sh), targ
 playbooks/site.yml             # baseline, tunnel, mail relay and web console, web stack, backups in both directions, monitoring, admin shell
 playbooks/group_vars/vps.yml   # firewall rules, SELinux booleans, tunnel and pattern values shared by every inventory
 roles/base/                    # zypper policy, packages, time, os-update + rebootmgr
+roles/admin_users/             # personal admin accounts (keys, password hash from the vault), sudoers drop-ins
 roles/sshd_hardening/          # sshd drop-in, validated before sshd is reloaded
 roles/notifications/           # failure alerts: OnFailure drop-ins, alert and notify scripts
 roles/kernel_mitigations/      # blocked kernel modules as data, e.g. until a fixed kernel arrives
@@ -34,7 +35,9 @@ roles/nginx/                   # base configuration, snippets, catch-all, static
 roles/nextcloud/               # SELinux contexts, vhost, units, system config and apps via occ
 roles/borg_server/             # receiving side: restricted user, forced append-only borg serve
 roles/borg_client/             # nightly backup: script, sandboxed units, key generated on the client
+roles/borg_restore/            # disaster recovery: extract from borg, import databases, relabel (playbooks/restore.yml)
 playbooks/restore-test.yml     # back up, extract the newest archive, compare with the live files
+playbooks/restore.yml          # disaster recovery: restore data onto a server site.yml has set up
 playbooks/lab-prepare.yml      # lab only: current patch level before the snapshot
 ```
 

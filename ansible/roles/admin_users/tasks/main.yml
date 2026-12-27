@@ -1,0 +1,48 @@
+---
+- name: Fail early on a user without a password hash or keys
+  ansible.builtin.assert:
+    that:
+      - item.password_hash | default('') is match('^(\$[0-9a-z]+\$|!)')
+      - item['keys'] | default([]) | length > 0
+    fail_msg: "admin_users_accounts: '{{ item.name }}' needs password_hash (a crypt hash from the vault, or '!') and at least one key"
+    quiet: true
+  loop: "{{ admin_users_accounts }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+
+# The hash comes from the vault: a server rebuilt from the backup keeps the same sudo password.
+# The user module never prints it (its password option is no_log); the label keeps it out of the item.
+- name: Create the admin users
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    groups: "{{ item.groups | default([]) }}"
+    append: true
+    shell: "{{ item.shell | default('/bin/bash') }}"
+    password: "{{ item.password_hash }}"
+    update_password: always
+    create_home: true
+  loop: "{{ admin_users_accounts }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Install the SSH keys (exactly these, nothing else)
+  ansible.posix.authorized_key:
+    user: "{{ item.name }}"
+    key: "{{ item['keys'] | join('\n') }}"
+    exclusive: true
+  loop: "{{ admin_users_accounts }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Install the sudoers drop-ins (checked with visudo first)
+  ansible.builtin.template:
+    src: sudoers.j2
+    dest: "/etc/sudoers.d/{{ item.key }}"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+  loop: "{{ admin_users_sudoers | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"

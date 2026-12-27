@@ -12,3 +12,10 @@ wireguard_peers:
   - inventory_host: backup1
     preshared_key: "{{ vault_wireguard_lab_preshared_key | default('') }}"
     allowed_ips: [10.10.10.2/32]
+
+# node1 runs the web stack: its backup includes the database dump
+borg_client_mariadb_dump: true
+
+# restore test (playbooks/restore.yml -e restore_target=node1): node1's own repository on backup1,
+# through the ssh alias the role borg_client wrote (path = its default borg_client_repo_path)
+borg_restore_repo: "ssh://{{ borg_client_ssh_alias }}/var/lib/borg-incoming/repo"   # role defaults are not visible here

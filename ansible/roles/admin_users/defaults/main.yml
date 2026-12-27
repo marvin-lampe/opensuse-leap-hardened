@@ -1,0 +1,17 @@
+---
+# Personal admin accounts and sudoers drop-ins. The account Ansible connects with comes from the
+# installer (Agama profile); this role adds the people who administer the server.
+
+# Each user: login shell, extra groups (added, existing memberships stay), SSH keys (the
+# authorized_keys file holds exactly these), password hash from ansible-vault ("!" = no password).
+#   - name: admin
+#     groups: [wheel]
+#     shell: /bin/bash
+#     password_hash: "{{ vault_admin_password_hash }}"   # openssl passwd -6, or the line from /etc/shadow
+#     keys:
+#       - ssh-ed25519 AAAA... admin@laptop
+admin_users_accounts: []
+
+# /etc/sudoers.d/<name>: content, checked with visudo before it is installed
+#   10-editor: Defaults env_keep += "SYSTEMD_EDITOR"
+admin_users_sudoers: {}

@@ -1,0 +1,14 @@
+---
+# Disaster recovery: restore data from borg onto a server that site.yml has already set up
+# (services installed, Nextcloud prepared without code). Afterwards run site.yml again: it adds
+# HTTPS and enables the Nextcloud timers. See docs/disaster-recovery.md.
+#
+#   ansible-playbook playbooks/restore.yml -e restore_target=<host>
+#
+# The target is never implied: without restore_target the play matches no host.
+- name: Restore data from borg
+  hosts: "{{ restore_target | default('no_restore_target_given') }}"
+  become: true
+  gather_facts: false
+  roles:
+    - borg_restore

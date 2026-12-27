@@ -103,6 +103,7 @@ hosting come from EU-based providers.
     selinux/      notes on contexts, booleans, and pitfalls
     kernel/       Dirty Wrap mitigation and its status (blocks: Ansible role kernel_mitigations)
     ansible/      the setup as Ansible roles, tested on a fresh Leap 16.1 VM
+    tools/        gap-report.sh: what on a server is not from a package default (compare original and rebuild)
     notes/        SCA study notes written while building this
 
 ## Status

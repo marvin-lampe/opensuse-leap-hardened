@@ -4,3 +4,4 @@ inventories/prod/
 lab/seed/*.yaml
 vault.yml
 lab/agama/profile.json
+lab/agama/profile-production.json
