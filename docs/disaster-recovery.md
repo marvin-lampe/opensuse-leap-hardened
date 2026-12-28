@@ -119,7 +119,7 @@ schedule:
 - **Its own repository**, same passphrase as the nightly one, created once by hand. The role
   [`borg_offsite`](../ansible/roles/borg_offsite/) tries hourly during the day: location not
   reachable, nothing to do; at most one archive a day; an interrupted copy resumes from its last
-  checkpoint (borg writes one every 30 minutes) or, if it was shorter, starts again. No prune (append-only) and no alert per run (switched off is its
+  checkpoint (borg writes one every 30 minutes) or, if the run was shorter than that, starts again. No prune (append-only) and no alert per run (switched off is its
   normal state); instead a stamp after every successful copy, and the daily morning report warns
   once it is older than a set number of days, so a copy that silently stopped working is noticed. The database comes along in the nightly dump.
 - **Tested in the lab** with the lab's backup server as the location, in all four states the
