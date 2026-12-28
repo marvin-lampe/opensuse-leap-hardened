@@ -118,13 +118,17 @@ schedule:
   server reaches it.
 - **Its own repository**, same passphrase as the nightly one, created once by hand. The role
   [`borg_offsite`](../ansible/roles/borg_offsite/) tries hourly during the day: location not
-  reachable, nothing to do; at most one archive a day; an interrupted copy continues from its
-  checkpoint the next time. No prune (append-only) and no alert per run (switched off is its
+  reachable, nothing to do; at most one archive a day; an interrupted copy resumes from its last
+  checkpoint (borg writes one every 30 minutes) or, if it was shorter, starts again. No prune (append-only) and no alert per run (switched off is its
   normal state); instead a stamp after every successful copy, and the daily morning report warns
   once it is older than a set number of days, so a copy that silently stopped working is noticed. The database comes along in the nightly dump.
-- **Tested in the lab** with the lab's backup server as the location: one archive and an identical
-  file on extraction; a second start the same day adds nothing; with the location shut down the
-  unit ends without an error.
+- **Tested in the lab** with the lab's backup server as the location, in all four states the
+  monitoring distinguishes: switched off (the unit ends without an error), switched off hard in the
+  middle of a copy (`virsh destroy`: "went away", no alert, no stamp; after the restart the next run
+  makes the archive, borg clears the lock the dead `borg serve` left behind), a real error while
+  reachable (wrong passphrase: unit failed, alert, stamp unchanged), too long without a copy (stamp
+  set back: warning in the morning report). Also: one archive and an identical file on extraction,
+  and a second start the same day adds nothing.
 
 A drill copy cannot write there either: its throwaway tunnel key reaches no peer, and the location
 only accepts the VPS's tunnel address.

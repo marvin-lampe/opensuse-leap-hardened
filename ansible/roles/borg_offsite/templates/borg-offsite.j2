@@ -40,7 +40,7 @@ if grep -qx "${host}-${today}_[0-9][0-9]:[0-9][0-9]" <<<"$archives"; then
 fi
 
 # exit code 1 = warning (e.g. a file changed while it was read) -> still a successful copy
-# an interrupted run leaves a .checkpoint archive; the next run continues from it
+# an interrupted run resumes from its last checkpoint (borg writes one every 30 min) or starts again
 rc=0
 borg create --stats --compression zstd,6 --exclude-caches \
 {% for path in borg_offsite_excludes %}

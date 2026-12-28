@@ -9,7 +9,7 @@ Second borg copy to an off-site location that is only switched on now and then
   `restrict`, `from=<this host>`; the script never prunes
 - `borg-offsite.timer` tries hourly during the day. The script exits 0 without doing
   anything while the location is not reachable, and makes at most one archive per day.
-  An interrupted copy leaves a `.checkpoint` archive that the next run continues from.
+  An interrupted copy resumes from its last checkpoint (one every 30 minutes) or starts again.
 - no alert for being switched off (the normal state of this location, also in the middle of a copy);
   an error while the location is reachable fails the unit and alerts (`OnFailure=`, role
   `notifications`). After every successful copy
