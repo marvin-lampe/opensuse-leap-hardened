@@ -10,3 +10,12 @@ kernel_mitigations_file: /etc/modprobe.d/50-kernel-mitigations.conf
 
 # Hand-made block files this role replaces; removed after the role's own file is in place
 kernel_mitigations_legacy_files: []
+
+# Kernel lockdown (man 7 kernel_lockdown): none, integrity or confidentiality.
+# "integrity" keeps even root from changing the running kernel (/dev/mem, unsigned modules,
+# unsigned kexec, ACPI table overrides). Set as boot parameter in GRUB_CMDLINE_LINUX_DEFAULT and
+# raised at runtime right away; a lower value than the running one takes effect after a reboot.
+kernel_mitigations_lockdown: none
+kernel_mitigations_grub_defaults: /etc/default/grub
+kernel_mitigations_grub_cfg: /boot/grub2/grub.cfg
+kernel_mitigations_lockdown_file: /sys/kernel/security/lockdown

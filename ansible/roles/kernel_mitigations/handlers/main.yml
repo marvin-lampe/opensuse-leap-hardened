@@ -1,0 +1,5 @@
+---
+- name: Rebuild the GRUB configuration
+  ansible.builtin.command:
+    argv: [grub2-mkconfig, -o, "{{ kernel_mitigations_grub_cfg }}"]
+  changed_when: true

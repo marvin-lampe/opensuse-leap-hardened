@@ -27,3 +27,6 @@ borg_offsite_server_inventory_host: backup1
 borg_offsite_server_user: borg-incoming
 borg_offsite_repo_path: /var/lib/borg-incoming/offsite
 borg_offsite_init_repo: true
+
+# kernel lockdown as on production (role kernel_mitigations)
+kernel_mitigations_lockdown: integrity

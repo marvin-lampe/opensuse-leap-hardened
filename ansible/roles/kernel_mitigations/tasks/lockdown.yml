@@ -1,0 +1,90 @@
+---
+- name: Check the lockdown setting
+  ansible.builtin.assert:
+    that:
+      - kernel_mitigations_lockdown in kernel_mitigations_lockdown_levels
+    fail_msg: kernel_mitigations_lockdown must be one of {{ kernel_mitigations_lockdown_levels | join(', ') }}
+    quiet: true
+
+- name: Look for the GRUB defaults and the lockdown interface
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ kernel_mitigations_grub_defaults }}"
+    - "{{ kernel_mitigations_lockdown_file }}"
+  register: kernel_mitigations_lockdown_paths
+
+# With "none" on a host without classic GRUB or without the lockdown LSM there is nothing to do;
+# asking for lockdown there is an error rather than a silent no-op.
+- name: Refuse lockdown where it cannot be set
+  ansible.builtin.assert:
+    that:
+      - kernel_mitigations_lockdown_paths.results | map(attribute='stat.exists') | min
+    fail_msg: >-
+      kernel_mitigations_lockdown={{ kernel_mitigations_lockdown }} needs {{ kernel_mitigations_grub_defaults }}
+      (GRUB 2 with grub2-mkconfig) and {{ kernel_mitigations_lockdown_file }} (kernel with the lockdown LSM)
+    quiet: true
+  when: kernel_mitigations_lockdown != 'none'
+
+- name: Lockdown boot parameter
+  when: kernel_mitigations_lockdown_paths.results[0].stat.exists
+  block:
+    - name: Read the GRUB defaults
+      ansible.builtin.slurp:
+        src: "{{ kernel_mitigations_grub_defaults }}"
+      register: kernel_mitigations_grub
+
+    - name: Find the default kernel command line
+      ansible.builtin.set_fact:
+        kernel_mitigations_cmdline_found: >-
+          {{ (kernel_mitigations_grub.content | b64decode)
+             | regex_findall('(?m)^GRUB_CMDLINE_LINUX_DEFAULT="([^"]*)"$') }}
+
+    - name: Refuse to guess when the line is missing or appears more than once
+      ansible.builtin.assert:
+        that:
+          - kernel_mitigations_cmdline_found | length == 1
+        fail_msg: "{{ kernel_mitigations_grub_defaults }} needs exactly one GRUB_CMDLINE_LINUX_DEFAULT=\"...\" line"
+        quiet: true
+
+    - name: Set the lockdown boot parameter (removed again for "none")
+      ansible.builtin.lineinfile:
+        path: "{{ kernel_mitigations_grub_defaults }}"
+        regexp: '^GRUB_CMDLINE_LINUX_DEFAULT='
+        line: >-
+          GRUB_CMDLINE_LINUX_DEFAULT="{{ ((kernel_mitigations_cmdline_found | first).split()
+          | reject('match', 'lockdown=') | list
+          + ([] if kernel_mitigations_lockdown == 'none' else ['lockdown=' ~ kernel_mitigations_lockdown]))
+          | join(' ') }}"
+      notify: Rebuild the GRUB configuration
+
+- name: Running lockdown level
+  when: kernel_mitigations_lockdown_paths.results[1].stat.exists
+  block:
+    - name: Read the running lockdown level
+      ansible.builtin.slurp:
+        src: "{{ kernel_mitigations_lockdown_file }}"
+      register: kernel_mitigations_lockdown_now
+
+    - name: Remember the running level
+      ansible.builtin.set_fact:
+        kernel_mitigations_lockdown_running: >-
+          {{ (kernel_mitigations_lockdown_now.content | b64decode) | regex_search('\[(\w+)\]', '\1') | first }}
+
+    # Lockdown can only be raised at runtime; lowering it needs a reboot with the new boot parameter.
+    - name: Raise lockdown now (no reboot needed)
+      ansible.builtin.shell:
+        cmd: printf '%s' {{ kernel_mitigations_lockdown | quote }} > {{ kernel_mitigations_lockdown_file | quote }}
+      changed_when: true
+      when: >-
+        kernel_mitigations_lockdown_levels.index(kernel_mitigations_lockdown)
+        > kernel_mitigations_lockdown_levels.index(kernel_mitigations_lockdown_running)
+
+    - name: Report a lower level that waits for the next reboot
+      ansible.builtin.debug:
+        msg: >-
+          Lockdown is {{ kernel_mitigations_lockdown_running }} until the next reboot;
+          the boot parameter now asks for {{ kernel_mitigations_lockdown }}.
+      when: >-
+        kernel_mitigations_lockdown_levels.index(kernel_mitigations_lockdown)
+        < kernel_mitigations_lockdown_levels.index(kernel_mitigations_lockdown_running)

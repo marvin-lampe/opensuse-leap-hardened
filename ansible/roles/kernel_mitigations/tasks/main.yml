@@ -65,3 +65,6 @@
   loop_control:
     label: "{{ item.item.cve }}"
   when: item.rc == 0
+
+- name: Kernel lockdown
+  ansible.builtin.import_tasks: lockdown.yml
