@@ -1,7 +1,0 @@
----
-# pbl --add-option/--del-option only change the default options; --config writes them into the
-# boot loader configuration (grub.cfg, BLS entries, ...)
-- name: Rebuild the boot loader configuration
-  ansible.builtin.command:
-    argv: ["{{ kernel_mitigations_pbl }}", --config]
-  changed_when: true

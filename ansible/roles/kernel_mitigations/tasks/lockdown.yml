@@ -42,12 +42,34 @@
         kernel_mitigations_lockdown_option_wanted: >-
           {{ '' if kernel_mitigations_lockdown == 'none' else 'lockdown=' ~ kernel_mitigations_lockdown }}
 
+    # pbl --add-option/--del-option only change the default options; pbl --config writes them into the
+    # boot loader configuration. A handler would be lost if the play stopped in between, and the next run
+    # would find the option already set and never rebuild. The marker keeps the rebuild pending until it
+    # has succeeded, across aborted runs and reboots.
+    - name: Mark the boot loader configuration as pending
+      when: kernel_mitigations_lockdown_option_now != kernel_mitigations_lockdown_option_wanted
+      block:
+        - name: Create the state directory
+          ansible.builtin.file:
+            path: "{{ kernel_mitigations_state_dir }}"
+            state: directory
+            owner: root
+            group: root
+            mode: "0700"
+
+        - name: Write the marker
+          ansible.builtin.copy:
+            content: "{{ kernel_mitigations_lockdown_option_wanted or '(none)' }}\n"
+            dest: "{{ kernel_mitigations_bootloader_pending }}"
+            owner: root
+            group: root
+            mode: "0600"
+
     # pbl --add-option replaces an existing lockdown=... value
     - name: Set the lockdown boot option
       ansible.builtin.command:
         argv: ["{{ kernel_mitigations_pbl }}", --add-option, "{{ kernel_mitigations_lockdown_option_wanted }}"]
       changed_when: true
-      notify: Rebuild the boot loader configuration
       when:
         - kernel_mitigations_lockdown_option_wanted | length > 0
         - kernel_mitigations_lockdown_option_now != kernel_mitigations_lockdown_option_wanted
@@ -56,10 +78,14 @@
       ansible.builtin.command:
         argv: ["{{ kernel_mitigations_pbl }}", --del-option, lockdown]
       changed_when: true
-      notify: Rebuild the boot loader configuration
       when:
         - kernel_mitigations_lockdown_option_wanted | length == 0
         - kernel_mitigations_lockdown_option_now | length > 0
+
+    - name: Rebuild the boot loader configuration (pbl --config)
+      ansible.builtin.shell:
+        cmd: "{{ kernel_mitigations_pbl | quote }} --config && rm -f -- {{ kernel_mitigations_bootloader_pending | quote }}"
+        removes: "{{ kernel_mitigations_bootloader_pending }}"
 
     # commands are skipped in check mode; this keeps --check honest about the coming change
     - name: Show the boot option change (check mode)

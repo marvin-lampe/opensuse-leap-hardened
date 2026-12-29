@@ -3,3 +3,6 @@
 kernel_mitigations_lockdown_levels: [none, integrity, confidentiality]
 # Internal: the running kernel's command line
 kernel_mitigations_proc_cmdline: /proc/cmdline
+# Internal: role state; the marker exists while the boot loader configuration still has to be rebuilt
+kernel_mitigations_state_dir: /var/lib/kernel-mitigations
+kernel_mitigations_bootloader_pending: "{{ kernel_mitigations_state_dir }}/bootloader-config-pending"

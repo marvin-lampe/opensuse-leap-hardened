@@ -17,7 +17,10 @@ Blocks kernel modules, for example a vulnerable one until the distribution ships
   takes away debugging and monitoring tools.
 - the boot option is set with SUSE's `pbl` (package `update-bootloader`): `pbl --add-option
   lockdown=<level>` (replaces an existing value) or `--del-option lockdown`, then `pbl --config`,
-  because `pbl` itself only changes the default options, not the generated configuration. `pbl`
+  because `pbl` itself only changes the default options, not the generated configuration. That
+  step is not a handler: a handler is lost when the play stops before its end, and the next run would
+  find the option already set and never rebuild. A marker in `/var/lib/kernel-mitigations` keeps the
+  rebuild pending until `pbl --config` has succeeded. `pbl`
   works for `grub2`, `grub2-bls` and `systemd-boot`, so the role does not need to know where the
   command line lives (`/etc/default/grub` or `/etc/kernel/cmdline`)
 - the running level is raised at once (no reboot needed); a lower level only takes effect at the
