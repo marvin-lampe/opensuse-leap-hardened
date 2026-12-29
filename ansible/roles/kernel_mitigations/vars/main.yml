@@ -1,3 +1,5 @@
 ---
 # Internal: lockdown levels in rising order (as listed in /sys/kernel/security/lockdown)
 kernel_mitigations_lockdown_levels: [none, integrity, confidentiality]
+# Internal: the running kernel's command line
+kernel_mitigations_proc_cmdline: /proc/cmdline

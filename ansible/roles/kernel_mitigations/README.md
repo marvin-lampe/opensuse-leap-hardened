@@ -11,13 +11,22 @@ Blocks kernel modules, for example a vulnerable one until the distribution ships
 - removes hand-made block files listed in `kernel_mitigations_legacy_files` after its own file is in place
 - `kernel_mitigations_lockdown` (default `none`): kernel lockdown, see `man 7 kernel_lockdown`.
   `integrity` keeps even root from changing the running kernel: no writes to `/dev/mem`, no
-  unsigned modules or kexec images, no ACPI table overrides. The role writes `lockdown=<level>`
-  into `GRUB_CMDLINE_LINUX_DEFAULT` (and rebuilds `grub.cfg`) and raises the running level at
-  once, so no reboot is needed; a lower level only takes effect at the next reboot, which the role
-  reports. Needs classic GRUB 2 (`/etc/default/grub`) and a kernel with the lockdown LSM; with
-  `none`, hosts without them are left alone. Before switching it on, raise it at runtime
-  (`echo integrity > /sys/kernel/security/lockdown`, undone by a reboot), run the host's jobs and
-  look for "is restricted" in `journalctl -k`
+  unsigned modules or kexec images, no ACPI table overrides. **Unsigned kernel modules no longer
+  load**: SUSE's own modules are signed, but third-party ones (DKMS, NVIDIA, other KMPs) may not be.
+  `confidentiality` additionally blocks perf, kprobes and reading kernel memory through BPF, which
+  takes away debugging and monitoring tools.
+- the boot option is set with SUSE's `pbl` (package `update-bootloader`): `pbl --add-option
+  lockdown=<level>` (replaces an existing value) or `--del-option lockdown`, then `pbl --config`,
+  because `pbl` itself only changes the default options, not the generated configuration. `pbl`
+  works for `grub2`, `grub2-bls` and `systemd-boot`, so the role does not need to know where the
+  command line lives (`/etc/default/grub` or `/etc/kernel/cmdline`)
+- the running level is raised at once (no reboot needed); a lower level only takes effect at the
+  next reboot, which the role reports. As long as `lockdown=<level>` is not in `/proc/cmdline`,
+  the role says so: expected after the first run, a warning sign if it still shows after a reboot
+- tested on a Leap 16.1 lab node with a real reboot: `/proc/cmdline` has the option, the kernel
+  says "locked down from command line"; the only "restricted" message is hibernation, at boot.
+  Before switching it on, raise it at runtime (`echo integrity > /sys/kernel/security/lockdown`,
+  undone by a reboot), run the host's jobs and look for "is restricted" in `journalctl -k`
 
 Mitigations are data: closing one is a one-line inventory change, not a code change.
 Current entry: `tls` for "Dirty Wrap" (CVE-2026-145930), see [`kernel/`](../../../kernel/).

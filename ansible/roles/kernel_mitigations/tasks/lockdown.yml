@@ -6,72 +6,91 @@
     fail_msg: kernel_mitigations_lockdown must be one of {{ kernel_mitigations_lockdown_levels | join(', ') }}
     quiet: true
 
-- name: Look for the GRUB defaults and the lockdown interface
+- name: Look for pbl and the lockdown interface
   ansible.builtin.stat:
     path: "{{ item }}"
   loop:
-    - "{{ kernel_mitigations_grub_defaults }}"
+    - "{{ kernel_mitigations_pbl }}"
     - "{{ kernel_mitigations_lockdown_file }}"
   register: kernel_mitigations_lockdown_paths
 
-# With "none" on a host without classic GRUB or without the lockdown LSM there is nothing to do;
+# With "none" on a host without pbl or without the lockdown LSM there is nothing to do;
 # asking for lockdown there is an error rather than a silent no-op.
 - name: Refuse lockdown where it cannot be set
   ansible.builtin.assert:
     that:
       - kernel_mitigations_lockdown_paths.results | map(attribute='stat.exists') | min
     fail_msg: >-
-      kernel_mitigations_lockdown={{ kernel_mitigations_lockdown }} needs {{ kernel_mitigations_grub_defaults }}
-      (GRUB 2 with grub2-mkconfig) and {{ kernel_mitigations_lockdown_file }} (kernel with the lockdown LSM)
+      kernel_mitigations_lockdown={{ kernel_mitigations_lockdown }} needs {{ kernel_mitigations_pbl }}
+      (package update-bootloader) and {{ kernel_mitigations_lockdown_file }} (kernel with the lockdown LSM)
     quiet: true
   when: kernel_mitigations_lockdown != 'none'
 
-- name: Lockdown boot parameter
+- name: Lockdown boot option
   when: kernel_mitigations_lockdown_paths.results[0].stat.exists
   block:
-    - name: Read the GRUB defaults
-      ansible.builtin.slurp:
-        src: "{{ kernel_mitigations_grub_defaults }}"
-      register: kernel_mitigations_grub
+    - name: Read the lockdown boot option
+      ansible.builtin.command:
+        argv: ["{{ kernel_mitigations_pbl }}", --get-option, lockdown]
+      register: kernel_mitigations_lockdown_option
+      changed_when: false
+      check_mode: false
 
-    - name: Find the default kernel command line
+    - name: Compare it with the wanted option
       ansible.builtin.set_fact:
-        kernel_mitigations_cmdline_found: >-
-          {{ (kernel_mitigations_grub.content | b64decode)
-             | regex_findall('(?m)^GRUB_CMDLINE_LINUX_DEFAULT="([^"]*)"$') }}
+        kernel_mitigations_lockdown_option_now: "{{ kernel_mitigations_lockdown_option.stdout | trim }}"
+        kernel_mitigations_lockdown_option_wanted: >-
+          {{ '' if kernel_mitigations_lockdown == 'none' else 'lockdown=' ~ kernel_mitigations_lockdown }}
 
-    - name: Refuse to guess when the line is missing or appears more than once
-      ansible.builtin.assert:
-        that:
-          - kernel_mitigations_cmdline_found | length == 1
-        fail_msg: "{{ kernel_mitigations_grub_defaults }} needs exactly one GRUB_CMDLINE_LINUX_DEFAULT=\"...\" line"
-        quiet: true
+    # pbl --add-option replaces an existing lockdown=... value
+    - name: Set the lockdown boot option
+      ansible.builtin.command:
+        argv: ["{{ kernel_mitigations_pbl }}", --add-option, "{{ kernel_mitigations_lockdown_option_wanted }}"]
+      changed_when: true
+      notify: Rebuild the boot loader configuration
+      when:
+        - kernel_mitigations_lockdown_option_wanted | length > 0
+        - kernel_mitigations_lockdown_option_now != kernel_mitigations_lockdown_option_wanted
 
-    - name: Set the lockdown boot parameter (removed again for "none")
-      ansible.builtin.lineinfile:
-        path: "{{ kernel_mitigations_grub_defaults }}"
-        regexp: '^GRUB_CMDLINE_LINUX_DEFAULT='
-        line: >-
-          GRUB_CMDLINE_LINUX_DEFAULT="{{ ((kernel_mitigations_cmdline_found | first).split()
-          | reject('match', 'lockdown=') | list
-          + ([] if kernel_mitigations_lockdown == 'none' else ['lockdown=' ~ kernel_mitigations_lockdown]))
-          | join(' ') }}"
-      notify: Rebuild the GRUB configuration
+    - name: Remove the lockdown boot option ("none")
+      ansible.builtin.command:
+        argv: ["{{ kernel_mitigations_pbl }}", --del-option, lockdown]
+      changed_when: true
+      notify: Rebuild the boot loader configuration
+      when:
+        - kernel_mitigations_lockdown_option_wanted | length == 0
+        - kernel_mitigations_lockdown_option_now | length > 0
+
+    # commands are skipped in check mode; this keeps --check honest about the coming change
+    - name: Show the boot option change (check mode)
+      ansible.builtin.debug:
+        msg: >-
+          lockdown boot option: "{{ kernel_mitigations_lockdown_option_now or '(none)' }}"
+          -> "{{ kernel_mitigations_lockdown_option_wanted or '(none)' }}"
+      changed_when: true
+      when:
+        - ansible_check_mode
+        - kernel_mitigations_lockdown_option_now != kernel_mitigations_lockdown_option_wanted
 
 - name: Running lockdown level
   when: kernel_mitigations_lockdown_paths.results[1].stat.exists
   block:
-    - name: Read the running lockdown level
+    - name: Read the running lockdown level and kernel command line
       ansible.builtin.slurp:
-        src: "{{ kernel_mitigations_lockdown_file }}"
+        src: "{{ item }}"
+      loop:
+        - "{{ kernel_mitigations_lockdown_file }}"
+        - "{{ kernel_mitigations_proc_cmdline }}"
       register: kernel_mitigations_lockdown_now
 
     - name: Remember the running level
       ansible.builtin.set_fact:
         kernel_mitigations_lockdown_running: >-
-          {{ (kernel_mitigations_lockdown_now.content | b64decode) | regex_search('\[(\w+)\]', '\1') | first }}
+          {{ (kernel_mitigations_lockdown_now.results[0].content | b64decode) | regex_search('\[(\w+)\]', '\1') | first }}
+        kernel_mitigations_lockdown_booted: >-
+          {{ ('lockdown=' ~ kernel_mitigations_lockdown) in ((kernel_mitigations_lockdown_now.results[1].content | b64decode).split()) }}
 
-    # Lockdown can only be raised at runtime; lowering it needs a reboot with the new boot parameter.
+    # Lockdown can only be raised at runtime; lowering it needs a reboot with the new boot option.
     - name: Raise lockdown now (no reboot needed)
       ansible.builtin.shell:
         cmd: printf '%s' {{ kernel_mitigations_lockdown | quote }} > {{ kernel_mitigations_lockdown_file | quote }}
@@ -84,7 +103,18 @@
       ansible.builtin.debug:
         msg: >-
           Lockdown is {{ kernel_mitigations_lockdown_running }} until the next reboot;
-          the boot parameter now asks for {{ kernel_mitigations_lockdown }}.
+          the boot option now asks for {{ kernel_mitigations_lockdown }}.
       when: >-
         kernel_mitigations_lockdown_levels.index(kernel_mitigations_lockdown)
         < kernel_mitigations_lockdown_levels.index(kernel_mitigations_lockdown_running)
+
+    # Shown after setting the option until the next reboot. Still shown after a reboot means the
+    # boot option did not reach the boot loader (and lockdown only holds because of the runtime raise).
+    - name: Note when the boot option is not in the running kernel command line yet
+      ansible.builtin.debug:
+        msg: >-
+          lockdown={{ kernel_mitigations_lockdown }} is not in /proc/cmdline yet: it takes effect at the next
+          reboot. If this still shows after a reboot, check "pbl --get-option lockdown" and the boot loader.
+      when:
+        - kernel_mitigations_lockdown != 'none'
+        - not kernel_mitigations_lockdown_booted | bool

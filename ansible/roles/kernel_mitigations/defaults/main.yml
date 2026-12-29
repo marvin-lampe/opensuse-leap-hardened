@@ -13,9 +13,9 @@ kernel_mitigations_legacy_files: []
 
 # Kernel lockdown (man 7 kernel_lockdown): none, integrity or confidentiality.
 # "integrity" keeps even root from changing the running kernel (/dev/mem, unsigned modules,
-# unsigned kexec, ACPI table overrides). Set as boot parameter in GRUB_CMDLINE_LINUX_DEFAULT and
-# raised at runtime right away; a lower value than the running one takes effect after a reboot.
+# unsigned kexec, ACPI table overrides). Set as default boot option through SUSE's pbl (works for
+# grub2, grub2-bls, systemd-boot) and raised at runtime right away; a lower value than the running
+# one takes effect after a reboot.
 kernel_mitigations_lockdown: none
-kernel_mitigations_grub_defaults: /etc/default/grub
-kernel_mitigations_grub_cfg: /boot/grub2/grub.cfg
+kernel_mitigations_pbl: /usr/sbin/pbl
 kernel_mitigations_lockdown_file: /sys/kernel/security/lockdown
