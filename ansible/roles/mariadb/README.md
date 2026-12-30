@@ -15,3 +15,9 @@ MariaDB for local applications, listening on `127.0.0.1` only.
 
 Backups: `borg_client` dumps all databases (`mariadb-dump --single-transaction`) before each run;
 the raw files in `/var/lib/mysql` are excluded.
+
+`mariadb.service.d/20-hardening.conf`: `NoNewPrivileges=yes`, so a compromised MariaDB cannot become root
+through setuid or setgid programs (such as with CVE-2026-136270 in glibc). Dropping privileges to
+its own user is unaffected. The role checks the running process (`NoNewPrivs` in
+`/proc/<MainPID>/status`) and restarts the service when it does not have it yet, instead of relying
+on a handler.

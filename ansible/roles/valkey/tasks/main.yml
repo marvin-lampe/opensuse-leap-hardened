@@ -75,10 +75,58 @@
   no_log: true
   notify: Restart the Valkey instances
 
+# NoNewPrivileges: no privilege gain through setuid/setgid programs, which closes the way from a
+# compromised Valkey to root through local bugs such as CVE-2026-136270 (glibc, OUTPUT_CHARSET).
+# Dropping privileges to its own user is unaffected. Checked on the running process, not through a
+# handler: an aborted run cannot leave the old process running without it.
+- name: Create the hardening drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/valkey@.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Keep Valkey from gaining privileges through setuid programs
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (role valkey)
+      [Service]
+      NoNewPrivileges=yes
+    dest: /etc/systemd/system/valkey@.service.d/20-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: Enable and start the instances
   ansible.builtin.systemd_service:
     name: "{{ item }}"
     enabled: true
     state: started
+    daemon_reload: true
   loop: "{{ valkey_instances | map(attribute='name') | map('regex_replace', '^(.*)$', 'valkey@\\1.service') | list }}"
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Read whether the running process has NoNewPrivileges
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      pid=$(systemctl show -p MainPID --value {{ item | quote }})
+      awk '/^NoNewPrivs:/ { print $2 }' "/proc/$pid/status" 2>/dev/null || true
+    executable: /bin/bash
+  loop: "{{ valkey_instances | map(attribute='name') | map('regex_replace', '^(.*)$', 'valkey@\\1.service') | list }}"
+  register: valkey_nnp_running
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Restart so that NoNewPrivileges applies
+  ansible.builtin.systemd_service:
+    name: "{{ item.item }}"
+    state: restarted
+    daemon_reload: true
+  loop: "{{ valkey_nnp_running.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.stdout | trim != '1'
   ignore_errors: "{{ ansible_check_mode }}"

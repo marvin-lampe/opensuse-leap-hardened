@@ -15,3 +15,9 @@ Check: `valkey-cli -p 6379 ping` answers `NOAUTH` – the password protection is
 
 Here Valkey is a cache and lock store (`appendonly no`): after a restart it starts empty, and
 Nextcloud rebuilds what it needs.
+
+`valkey@.service.d/20-hardening.conf`: `NoNewPrivileges=yes`, so a compromised Valkey instance cannot become root
+through setuid or setgid programs (such as with CVE-2026-136270 in glibc). Dropping privileges to
+its own user is unaffected. The role checks the running process (`NoNewPrivs` in
+`/proc/<MainPID>/status`) and restarts the service when it does not have it yet, instead of relying
+on a handler.

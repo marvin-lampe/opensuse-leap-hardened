@@ -20,3 +20,9 @@ only instead of failing on a missing certificate; the next run after the restore
 Every change goes through `nginx -t` before the reload: a broken configuration fails the run, and
 the running nginx keeps the old one. Other roles (nextcloud) notify `nginx configuration changed`
 for their own vhosts.
+
+`nginx.service.d/20-hardening.conf`: `NoNewPrivileges=yes`, so a compromised nginx cannot become root
+through setuid or setgid programs (such as with CVE-2026-136270 in glibc). Dropping privileges to
+its own user is unaffected. The role checks the running process (`NoNewPrivs` in
+`/proc/<MainPID>/status`) and restarts the service when it does not have it yet, instead of relying
+on a handler.

@@ -15,3 +15,10 @@ PHP-FPM 8.5 with one pool per application.
 
 The extensions and the Nextcloud pool are set in `playbooks/group_vars/vps.yml`. With SELinux,
 nginx and php-fpm both run as `httpd_t`; `pcre.jit=0` avoids the `execmem` denials of PCRE JIT.
+
+`php-fpm.service.d/20-hardening.conf`: `NoNewPrivileges=yes`, so a compromised PHP process cannot become root
+through setuid or setgid programs (such as with CVE-2026-136270 in glibc). Dropping privileges to
+its own user is unaffected. The role checks the running process (`NoNewPrivs` in
+`/proc/<MainPID>/status`) and restarts the service when it does not have it yet, instead of relying
+on a handler. Postfix keeps its unit as it is: its `sendmail` needs the setgid `postdrop`.
+Nextcloud sends mail by SMTP to the local relay (`mail_smtpmode: smtp`), so PHP does not need it.
