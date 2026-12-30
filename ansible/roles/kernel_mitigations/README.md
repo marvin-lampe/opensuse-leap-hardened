@@ -31,6 +31,18 @@ Blocks kernel modules, for example a vulnerable one until the distribution ships
   Before switching it on, raise it at runtime (`echo integrity > /sys/kernel/security/lockdown`,
   undone by a reboot), run the host's jobs and look for "is restricted" in `journalctl -k`
 
+- `kernel_mitigations_confusedtcp_drop` (default `false`): ConfusedTCP (CVE-2026-157840), remote kernel
+  memory corruption through forged ICMPv4 errors. Exposed are hosts with a global IPv4 and IPv6
+  address and a TCP listener on IPv6 (`ss -Htln6`). The role loads its own nftables table
+  (`inet confusedtcp`, raw priority, before conntrack and firewalld) that drops ICMPv4 "destination
+  unreachable" quoting 127.0.0.6, the placeholder source of IPv6-only sockets; no legitimate error
+  quotes it. A oneshot unit loads it at boot, after `soft-reboot-cleanup.service` (aaa_base), which runs
+  `nft flush ruleset` on every boot and would delete it otherwise, and before `network-pre.target`;
+  when stopped it deletes only this table. No handler:
+  the role compares the checksum of the loaded file with the file and reloads when they differ or
+  the table is gone. It reports when the running kernel's changelog mentions the CVE; `false`
+  removes unit and table again
+
 Mitigations are data: closing one is a one-line inventory change, not a code change.
 Current entry: `tls` for "Dirty Wrap" (CVE-2026-145930), see [`kernel/`](../../../kernel/).
 

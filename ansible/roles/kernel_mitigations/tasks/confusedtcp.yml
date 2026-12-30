@@ -1,0 +1,130 @@
+---
+# ConfusedTCP (CVE-2026-157840): an own nftables table drops the forged ICMP errors until the
+# kernel has the fix. A oneshot unit loads it at boot and deletes only this table when stopped.
+- name: Drop rule for forged ICMP errors (ConfusedTCP)
+  when: kernel_mitigations_confusedtcp_drop | bool
+  block:
+    - name: Install nft
+      community.general.zypper:
+        name: nftables
+        state: present
+
+    - name: Create the configuration directory
+      ansible.builtin.file:
+        path: "{{ kernel_mitigations_confusedtcp_file | dirname }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the nftables table
+      ansible.builtin.copy:
+        src: confusedtcp.nft
+        dest: "{{ kernel_mitigations_confusedtcp_file }}"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Install the unit
+      ansible.builtin.copy:
+        src: "{{ kernel_mitigations_confusedtcp_unit }}"
+        dest: "/etc/systemd/system/{{ kernel_mitigations_confusedtcp_unit }}"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Enable and start the unit
+      ansible.builtin.systemd_service:
+        name: "{{ kernel_mitigations_confusedtcp_unit }}"
+        enabled: true
+        state: started
+        daemon_reload: true
+      ignore_errors: "{{ ansible_check_mode }}"   # the unit does not exist yet in a first check run
+
+    # No handler: compare what is loaded with the file instead, so an aborted run cannot leave
+    # an old table behind
+    - name: Look at the loaded table
+      ansible.builtin.command:
+        argv: [nft, list, table, inet, "{{ kernel_mitigations_confusedtcp_table }}"]
+      register: kernel_mitigations_confusedtcp_loaded
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read the checksum of the loaded file
+      ansible.builtin.command:
+        argv: [cat, "{{ kernel_mitigations_confusedtcp_stamp }}"]
+      register: kernel_mitigations_confusedtcp_stamp_now
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Checksum of the file
+      ansible.builtin.stat:
+        path: "{{ kernel_mitigations_confusedtcp_file }}"
+        checksum_algorithm: sha256
+      register: kernel_mitigations_confusedtcp_file_now
+
+    - name: Reload the table when it is missing or older than the file
+      ansible.builtin.systemd_service:
+        name: "{{ kernel_mitigations_confusedtcp_unit }}"
+        state: restarted
+      ignore_errors: "{{ ansible_check_mode }}"
+      when: >-
+        kernel_mitigations_confusedtcp_loaded.rc != 0
+        or (kernel_mitigations_confusedtcp_stamp_now.stdout.split() | first | default(''))
+        != (kernel_mitigations_confusedtcp_file_now.stat.checksum | default('none'))
+
+    - name: Check whether the running kernel already contains the fix
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          rpm -qf "/boot/vmlinuz-$(uname -r)" --changelog | grep -c -- {{ kernel_mitigations_confusedtcp_cve | quote }}
+        executable: /bin/bash
+      register: kernel_mitigations_confusedtcp_fixcheck
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Report when the drop rule is no longer needed
+      ansible.builtin.debug:
+        msg: >-
+          The running kernel mentions {{ kernel_mitigations_confusedtcp_cve }} in its changelog: check with
+          "zypper lp --cve={{ kernel_mitigations_confusedtcp_cve }}", then set kernel_mitigations_confusedtcp_drop: false.
+      when: kernel_mitigations_confusedtcp_fixcheck.rc == 0
+
+- name: Remove the drop rule
+  when: not kernel_mitigations_confusedtcp_drop | bool
+  block:
+    - name: Look for the unit
+      ansible.builtin.stat:
+        path: "/etc/systemd/system/{{ kernel_mitigations_confusedtcp_unit }}"
+      register: kernel_mitigations_confusedtcp_unit_file
+
+    - name: Stop and disable the unit (deletes the table)
+      ansible.builtin.systemd_service:
+        name: "{{ kernel_mitigations_confusedtcp_unit }}"
+        enabled: false
+        state: stopped
+      when: kernel_mitigations_confusedtcp_unit_file.stat.exists
+
+    - name: Remove the unit and the table file
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "/etc/systemd/system/{{ kernel_mitigations_confusedtcp_unit }}"
+        - "{{ kernel_mitigations_confusedtcp_file }}"
+
+    # convergent instead of "when: changed": systemd itself says whether it still has the old unit
+    - name: Ask systemd whether it still knows the removed unit
+      ansible.builtin.command:
+        argv: [systemctl, show, -p, NeedDaemonReload, --value, "{{ kernel_mitigations_confusedtcp_unit }}"]
+      register: kernel_mitigations_confusedtcp_reload
+      changed_when: false
+      check_mode: false
+
+    - name: Reload systemd after removing the unit
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+      when: kernel_mitigations_confusedtcp_reload.stdout == 'yes'

@@ -30,3 +30,6 @@ borg_offsite_init_repo: true
 
 # kernel lockdown as on production (role kernel_mitigations)
 kernel_mitigations_lockdown: integrity
+
+# ConfusedTCP drop rule as on production (role kernel_mitigations)
+kernel_mitigations_confusedtcp_drop: true

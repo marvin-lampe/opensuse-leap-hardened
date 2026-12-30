@@ -1,0 +1,19 @@
+#!/usr/sbin/nft -f
+# Managed by Ansible (role kernel_mitigations).
+# ConfusedTCP, CVE-2026-157840: forged ICMPv4 "destination unreachable" errors that quote the
+# placeholder 127.0.0.6, the IPv4 source an IPv6-only socket carries, can corrupt kernel memory
+# on kernels without the fix (upstream 10d1066aa67c). No legitimate ICMP error quotes 127.0.0.6.
+# @th,160,32 = 32 bits at byte 20 of the ICMP message: 8 bytes ICMP header + 12 into the quoted
+# IPv4 header = its source address. Own table at raw priority: before conntrack, firewalld leaves
+# it alone. Remove once the running kernel has the fix.
+
+# declare, delete, define: loading this file again replaces the table in one transaction
+table inet confusedtcp
+delete table inet confusedtcp
+
+table inet confusedtcp {
+	chain prerouting {
+		type filter hook prerouting priority raw; policy accept;
+		iifname != "lo" icmp type destination-unreachable @th,160,32 0x7f000006 counter drop
+	}
+}

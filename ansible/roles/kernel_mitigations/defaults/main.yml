@@ -19,3 +19,8 @@ kernel_mitigations_legacy_files: []
 kernel_mitigations_lockdown: none
 kernel_mitigations_pbl: /usr/sbin/pbl
 kernel_mitigations_lockdown_file: /sys/kernel/security/lockdown
+
+# ConfusedTCP (CVE-2026-157840): drop forged ICMPv4 errors that quote 127.0.0.6, in an own nftables
+# table loaded by a oneshot unit. Exposed are hosts with a global IPv4 and IPv6 address and a TCP
+# listener on IPv6; set to false again (removes table and unit) once the kernel has the fix.
+kernel_mitigations_confusedtcp_drop: false

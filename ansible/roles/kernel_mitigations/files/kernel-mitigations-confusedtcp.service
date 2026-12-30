@@ -1,0 +1,38 @@
+# Managed by Ansible (role kernel_mitigations)
+[Unit]
+Description=Drop forged ICMP errors (ConfusedTCP, CVE-2026-157840)
+Documentation=https://www.cve.org/CVERecord?id=CVE-2026-157840
+DefaultDependencies=no
+# aaa_base's soft-reboot-cleanup.service runs "nft flush ruleset" on every boot (kernel state
+# survives a soft reboot), after early boot and before network-pre.target and firewalld
+After=soft-reboot-cleanup.service
+Wants=network-pre.target
+Before=network-pre.target firewalld.service shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+RuntimeDirectory=kernel-mitigations
+ExecStart=/usr/sbin/nft -f /etc/kernel-mitigations/confusedtcp.nft
+# what was loaded: the role compares it with the file and reloads when they differ
+ExecStartPost=/bin/sh -c 'sha256sum /etc/kernel-mitigations/confusedtcp.nft > /run/kernel-mitigations/confusedtcp.loaded'
+# declare, then delete: no error when the table is already gone
+ExecStop=/usr/sbin/nft "table inet confusedtcp; delete table inet confusedtcp"
+
+# needs the host's network namespace and CAP_NET_ADMIN, nothing else
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_NET_ADMIN
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_NETLINK AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

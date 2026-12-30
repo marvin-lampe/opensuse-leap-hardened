@@ -68,3 +68,6 @@
 
 - name: Kernel lockdown
   ansible.builtin.import_tasks: lockdown.yml
+
+- name: Drop rule for ConfusedTCP
+  ansible.builtin.import_tasks: confusedtcp.yml
