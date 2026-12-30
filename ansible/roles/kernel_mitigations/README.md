@@ -38,11 +38,10 @@ Blocks kernel modules, for example a vulnerable one until the distribution ships
   (destination unreachable, source quench, redirect, time exceeded, parameter problem) quoting
   127.0.0.6, the placeholder source of IPv6-only sockets; no legitimate error quotes it. A oneshot
   unit loads it at boot, after `soft-reboot-cleanup.service` (aaa_base), which runs `nft flush
-  ruleset` on every boot and would delete it otherwise, and before `network-pre.target`; when
-  stopped it deletes only this table. No handler: the role compares the checksum of the loaded file
-  with the file and reloads when they differ or the table is gone. It reports when the running
-  kernel's changelog mentions the CVE; `false` removes unit and table again
-
+  ruleset` on every boot (boo#1297992) and would delete it otherwise, and before
+  `network-pre.target`; when stopped it deletes only this table. No handler: the role compares the
+  checksum of the loaded file with the file and reloads when they differ or the table is gone. It
+  reports when the running kernel's changelog mentions the CVE; `false` removes unit and table again
 Mitigations are data: closing one is a one-line inventory change, not a code change.
 Current entry: `tls` for "Dirty Wrap" (CVE-2026-145930), see [`kernel/`](../../../kernel/).
 

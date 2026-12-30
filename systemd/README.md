@@ -41,5 +41,8 @@ Own units get a `20-hardening.conf` drop-in (in the roles' `templates/`): read-o
 | nextcloud-update.service | 9.6 UNSAFE | 5.4 MEDIUM |
 | borg-backup.service | 9.6 UNSAFE | 3.7 OK |
 | borg-offsite.service | (new, sandboxed from the start) | 3.7 OK |
+| kernel-mitigations-confusedtcp.service | (new, sandboxed from the start) | 4.4 OK |
 
 Exceptions: units that send mail keep `NoNewPrivileges` off, because sendmail hands mail to the setgid helper postdrop. The update job stays moderate (`ProtectSystem=full`, no capability limits) because it switches users and relabels files owned by the web user.
+
+Distribution units of the web stack (`nginx`, `php-fpm`, `mariadb`, `valkey@`) get a drop-in with only `NoNewPrivileges=yes` (roles nginx, php_fpm, mariadb, valkey): a compromised web service cannot become root through setuid programs, as with the glibc flaw CVE-2026-136270. Their SELinux domains (`httpd_t`, `mysqld_t`, `redis_t`) stayed the same. The roles check `NoNewPrivs` of the running main process and restart only when it is missing. Postfix keeps its unit unchanged (postdrop).

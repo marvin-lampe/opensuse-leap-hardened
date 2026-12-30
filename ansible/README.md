@@ -21,7 +21,7 @@ roles/base/                    # zypper policy, packages, time, os-update + rebo
 roles/admin_users/             # personal admin accounts (keys, password hash from the vault), sudoers drop-ins
 roles/sshd_hardening/          # sshd drop-in, validated before sshd is reloaded
 roles/notifications/           # failure alerts: OnFailure drop-ins, alert and notify scripts
-roles/kernel_mitigations/      # blocked kernel modules as data, e.g. until a fixed kernel arrives
+roles/kernel_mitigations/      # kernel module blocks, lockdown, ConfusedTCP drop rule: mitigations as data
 roles/wireguard/               # one tunnel as a NetworkManager keyfile, keys from the vault
 roles/mail_relay/              # outbound-only postfix on localhost, relay with SMTP AUTH over verified TLS
 roles/cockpit_localhost/       # Cockpit bound to localhost (SSH tunnel), packages via the SUSE role

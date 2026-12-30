@@ -58,7 +58,12 @@ for manual handling.
 flaw that lets any local user become root, was published with a working exploit and no
 fixed openSUSE kernel yet, I blocked the vulnerable `tls` kernel module within two days.
 That also meant finding why it couldn't be unloaded: nginx's OpenSSL attached it to every
-HTTPS connection without using it. See [`kernel/`](kernel/).
+HTTPS connection without using it. See [`kernel/`](kernel/). Two weeks later came
+"ConfusedTCP" (CVE-2026-157840), a remote memory corruption through forged ICMP errors: it got a
+drop rule in its own nftables table, tested with forged packets. Finding out why that table vanished at
+every boot led to a bug report against openSUSE (boo#1297992). For a local root in glibc
+(CVE-2026-136270), the internet-facing services got `NoNewPrivileges`, checked on the running
+processes.
 
 **Alert on change, not on noise.** systemd `OnFailure=` hooks on critical services
 send notifications via ntfy and email. The VPS and the home server check each other
@@ -107,7 +112,7 @@ hosting come from EU-based providers.
     nextcloud/    native Nextcloud on PHP-FPM, MariaDB and Valkey (managed by the web stack roles)
     postfix/      authenticated outbound mail relay, localhost only
     selinux/      notes on contexts, booleans, and pitfalls
-    kernel/       Dirty Wrap mitigation and its status (blocks: Ansible role kernel_mitigations)
+    kernel/       kernel mitigations (Dirty Wrap, ConfusedTCP, lockdown) and their status (Ansible role kernel_mitigations)
     ansible/      the setup as Ansible roles, tested on a fresh Leap 16.1 VM
     tools/        gap-report.sh: what on a server is not from a package default (compare original and rebuild)
     notes/        SCA study notes written while building this

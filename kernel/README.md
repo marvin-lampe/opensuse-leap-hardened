@@ -3,6 +3,8 @@
 | File | Goes to | Purpose |
 |---|---|---|
 | Ansible role [`kernel_mitigations`](../ansible/roles/kernel_mitigations/) | `/etc/modprobe.d/50-kernel-mitigations.conf` | **temporary:** blocks the `tls` module ("Dirty Wrap", CVE-2026-145930) until a fixed kernel is available |
+| same role | boot option `lockdown=integrity` (through `pbl`) | **permanent:** kernel lockdown, even root cannot change the running kernel |
+| same role | `/etc/kernel-mitigations/confusedtcp.nft`, `kernel-mitigations-confusedtcp.service` | **temporary:** drops forged ICMP errors ("ConfusedTCP", CVE-2026-157840) until a fixed kernel is available |
 
 ## Dirty Wrap (CVE-2026-145930), December 2026
 
@@ -39,3 +41,35 @@ rpm -qf /boot/vmlinuz-$(uname -r) --changelog | grep -m1 CVE-2026-145930   # run
 Status 20 December 2026: a kernel update (`6.12.0-160100.10`) arrived without the fix: no
 patch listed by `zypper lp`, no CVE line in the changelog. The block stays and survived the
 reboot into the new kernel.
+
+## ConfusedTCP (CVE-2026-157840), December 2026
+
+A type confusion in the IPv4 ICMP error handling: forged ICMPv4 errors can make the kernel treat
+an IPv6-only socket as an IPv4 one and corrupt kernel memory, remotely and without a login. Exposed
+are hosts with a global IPv4 and IPv6 address and a TCP listener on IPv6, which this server has
+(nginx and sshd on `[::]`). Disclosed on 29 December 2026; fixed upstream in 7.4, 7.3.11 and
+6.18.71, but not yet for the 6.12 line that Leap 16.1 uses.
+
+Mitigation on this server: the forged errors quote 127.0.0.6, the placeholder IPv4 source of an
+IPv6-only socket, which no legitimate ICMP error does. An own nftables table at raw priority drops
+every ICMPv4 error type that quotes it (destination unreachable, source quench, redirect, time
+exceeded, parameter problem; the finder's rule only covers the first). Tested with forged packets
+from a second machine (`nping`): every forged type counted and dropped, harmless errors passed.
+
+The table vanished after every reboot although its unit reported success. `nft monitor tables` in
+a temporary unit from early boot found the cause: openSUSE's `soft-reboot-cleanup.service`
+(package aaa_base) runs `nft flush ruleset` on every boot, not only after soft reboots. The unit is
+now ordered after it. Reported with a reproduction and a tested patch:
+[boo#1297992](https://bugzilla.opensuse.org/show_bug.cgi?id=1297992) (SLES 16.1 ships the same
+package).
+
+How to tell the fix has arrived (the role reports it as well):
+
+~~~
+zypper lp --cve=CVE-2026-157840
+rpm -qf /boot/vmlinuz-$(uname -r) --changelog | grep -m1 CVE-2026-157840
+~~~
+
+Then `kernel_mitigations_confusedtcp_drop: false` removes the table and its unit.
+
+Status 30 December 2026: no fixed kernel for Leap 16.1; the drop rule is active.

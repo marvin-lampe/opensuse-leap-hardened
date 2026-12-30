@@ -14,7 +14,9 @@ ssh -L 9090:127.0.0.1:9090 <host>    # then https://localhost:9090
   firewall and SELinux management stay off
 - `cockpit-firewalld` (Cockpit's firewall page) is removed: its `posttrans` script runs
   `firewall-cmd --permanent --add-service=cockpit` on every install **and update**, so each update
-  reopened the port in `public` until the next Ansible run. The firewall is managed by the firewall
+  reopened the port in `public` until the next Ansible run. Reported as
+  [boo#1297685](https://bugzilla.opensuse.org/show_bug.cgi?id=1297685), reproduced on Leap 16.1 and
+  SLES 16.1 and confirmed by SUSE. The firewall is managed by the firewall
   role anyway; nothing requires the package (`cockpit` only recommends it, and the `base` role
   installs no recommends)
 - **own file name on purpose:** the SUSE role deletes `cockpit.socket.d/listen.conf` whenever
