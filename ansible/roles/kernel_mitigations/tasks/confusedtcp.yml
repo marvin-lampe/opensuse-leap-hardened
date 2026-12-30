@@ -24,6 +24,7 @@
         owner: root
         group: root
         mode: "0644"
+      register: kernel_mitigations_confusedtcp_copy
 
     - name: Install the unit
       ansible.builtin.copy:
@@ -43,6 +44,7 @@
 
     # No handler: compare what is loaded with the file instead, so an aborted run cannot leave
     # an old table behind
+    # (check mode does not write the file, so a pending copy counts as a pending reload there)
     - name: Look at the loaded table
       ansible.builtin.command:
         argv: [nft, list, table, inet, "{{ kernel_mitigations_confusedtcp_table }}"]
@@ -74,6 +76,7 @@
         kernel_mitigations_confusedtcp_loaded.rc != 0
         or (kernel_mitigations_confusedtcp_stamp_now.stdout.split() | first | default(''))
         != (kernel_mitigations_confusedtcp_file_now.stat.checksum | default('none'))
+        or (ansible_check_mode and kernel_mitigations_confusedtcp_copy.changed)
 
     - name: Check whether the running kernel already contains the fix
       ansible.builtin.shell:

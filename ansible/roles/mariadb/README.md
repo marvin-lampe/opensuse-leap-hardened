@@ -21,3 +21,5 @@ through setuid or setgid programs (such as with CVE-2026-136270 in glibc). Dropp
 its own user is unaffected. The role checks the running process (`NoNewPrivs` in
 `/proc/<MainPID>/status`) and restarts the service when it does not have it yet, instead of relying
 on a handler.
+If PAM authentication (`auth_pam` v2) is ever enabled, its helper `auth_pam_tool` is setuid root
+and stops working under NoNewPrivileges. The unix_socket authentication used here is not affected.
